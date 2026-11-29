@@ -44,14 +44,15 @@ class ReminderScheduler(private val context: Context) {
         alarms.cancel(pending(key))
         val tracked = prefs.getStringSet("keys", emptySet())!!.toMutableSet()
         tracked.remove(key)
-        if (!task.isDeleted && !task.isCompleted && task.reminderEnabled && task.reminderTime != null &&
-            task.reminderTime > System.currentTimeMillis()) {
-            val pi = pending(key, task.reminderTime)
+        val delivered = context.getSharedPreferences("delivered_reminders", Context.MODE_PRIVATE).getLong(key, 0)
+        val triggerTime = edu.uph.learn.taskreminder.domain.assignment.ReminderPolicy.triggerTime(task, delivered)
+        if (triggerTime != null) {
+            val pi = pending(key, requireNotNull(task.reminderTime))
             try {
-                if (exactAlarmsAllowed()) alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, task.reminderTime, pi)
-                else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, task.reminderTime, pi)
+                if (exactAlarmsAllowed()) alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerTime, pi)
+                else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerTime, pi)
             } catch (_: SecurityException) {
-                alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, task.reminderTime, pi)
+                alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerTime, pi)
             }
             tracked.add(key)
         }

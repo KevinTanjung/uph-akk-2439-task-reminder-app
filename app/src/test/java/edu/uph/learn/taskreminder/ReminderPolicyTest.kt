@@ -32,4 +32,15 @@ class ReminderPolicyTest {
             assertFalse(ReminderPolicy.shouldNotify(inactive, "alice", 1_100_000, 1_100_000))
         }
     }
+    @Test fun `restore a missed reminder once while its deadline is still ahead`() {
+        assertEquals(1_100_000L, ReminderPolicy.triggerTime(task, 0, 1_000_000))
+        assertEquals(1_501_000L, ReminderPolicy.triggerTime(task, 0, 1_500_000))
+        assertNull(ReminderPolicy.triggerTime(task, 1_100_000, 1_500_000))
+        assertNull(ReminderPolicy.triggerTime(task, 0, 2_000_000))
+        assertNull(ReminderPolicy.triggerTime(task.copy(isCompleted = true), 0, 1_000_000))
+        assertNull(ReminderPolicy.triggerTime(task.copy(isDeleted = true), 0, 1_000_000))
+        assertNull(ReminderPolicy.triggerTime(task.copy(reminderEnabled = false), 0, 1_000_000))
+        assertNull(ReminderPolicy.triggerTime(task.copy(reminderTime = null), 0, 1_000_000))
+    }
+
 }
