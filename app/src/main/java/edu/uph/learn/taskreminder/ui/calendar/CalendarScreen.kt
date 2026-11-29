@@ -26,7 +26,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
 import edu.uph.learn.taskreminder.ui.dashboard.DashboardAssignmentCard
-import edu.uph.learn.taskreminder.ui.dashboard.DashboardAssignmentStatus
+import edu.uph.learn.taskreminder.ui.component.currentTimeMillis
+import edu.uph.learn.taskreminder.ui.dashboard.deadlineStatus
 import edu.uph.learn.taskreminder.ui.dashboard.DashboardUiState
 import edu.uph.learn.taskreminder.ui.theme.*
 import java.time.Instant
@@ -45,8 +46,7 @@ fun CalendarScreen(state: DashboardUiState, onAssignmentClick: (String) -> Unit)
     val assignments = grouped[selectedDate].orEmpty()
     val dateFormat = DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale.ENGLISH)
     val timeFormat = DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH)
-    val today = LocalDate.now(zone)
-    val now = System.currentTimeMillis()
+    val now = currentTimeMillis()
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().background(WarmBackground),
@@ -95,17 +95,10 @@ fun CalendarScreen(state: DashboardUiState, onAssignmentClick: (String) -> Unit)
             }
             else -> items(assignments, key = { it.id }) { assignment ->
                 val due = Instant.ofEpochMilli(assignment.dueDate).atZone(zone)
-                val status = when {
-                    assignment.isCompleted -> DashboardAssignmentStatus.COMPLETED
-                    assignment.dueDate < now -> DashboardAssignmentStatus.OVERDUE
-                    due.toLocalDate() == today -> DashboardAssignmentStatus.DUE_TODAY
-                    due.toLocalDate() == today.plusDays(1) -> DashboardAssignmentStatus.DUE_TOMORROW
-                    else -> DashboardAssignmentStatus.UPCOMING
-                }
                 DashboardAssignmentCard(
                     title = assignment.title, course = assignment.course,
                     dueLabel = due.format(DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)),
-                    dueTimeLabel = due.format(timeFormat), status = status,
+                    dueTimeLabel = due.format(timeFormat), status = assignment.deadlineStatus(now, zone),
                     modifier = Modifier.padding(horizontal = 16.dp),
                     onClick = { onAssignmentClick(assignment.id) }
                 )

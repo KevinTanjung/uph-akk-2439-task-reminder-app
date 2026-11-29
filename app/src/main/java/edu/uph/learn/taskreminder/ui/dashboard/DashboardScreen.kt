@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,6 +44,8 @@ import edu.uph.learn.taskreminder.ui.theme.MutedText
 import edu.uph.learn.taskreminder.ui.theme.PrimaryTeal
 import edu.uph.learn.taskreminder.ui.theme.SoftMint
 import edu.uph.learn.taskreminder.ui.theme.WarmBackground
+import edu.uph.learn.taskreminder.ui.component.currentTimeMillis
+import java.time.Instant
 import java.time.ZoneId
 
 private enum class AssignmentFilter {
@@ -58,43 +61,43 @@ fun DashboardScreen(
     onAssignmentClick: (String) -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    var selectedFilter by remember {
-        mutableStateOf(AssignmentFilter.TODAY)
-    }
-
     val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as edu.uph.learn.taskreminder.TaskReminderApplication
     val syncError by app.repository.syncError.collectAsStateWithLifecycle()
-    val assignments = uiState.assignments
-    val now = java.time.LocalDate.now()
-    val todayStart = now.atStartOfDay(ZoneId.systemDefault())
-        .toInstant()
-        .toEpochMilli()
-    val tomorrowStart = now.plusDays(1)
-        .atStartOfDay(ZoneId.systemDefault())
-        .toInstant()
-        .toEpochMilli()
-    val weekEnd = now.plusDays(7)
-        .atStartOfDay(ZoneId.systemDefault())
-        .toInstant()
-        .toEpochMilli()
+    DashboardContent(uiState, syncError, onProfileClick, onAssignmentClick) {
+        com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid?.let(app.repository::retrySync)
+    }
+}
 
-    val dueToday = assignments.count { it.dueDate >= todayStart && it.dueDate < tomorrowStart }
-    val dueSoon = assignments.count { !it.isCompleted && it.dueDate >= todayStart && it.dueDate < weekEnd }
-
-    val completed = assignments.count { it.isCompleted }
-
+@Composable
+internal fun DashboardContent(
+    uiState: DashboardUiState,
+    syncError: String? = null,
+    onProfileClick: () -> Unit = {},
+    onAssignmentClick: (String) -> Unit = {},
+    onRetrySync: () -> Unit = {}
+) {
+    var selectedFilter by rememberSaveable { mutableStateOf(AssignmentFilter.TODAY) }
+    val assignments = uiState.assignments.filterNot { it.isDeleted }.sortedBy { it.dueDate }
+    val clock = currentTimeMillis()
+    val zone = ZoneId.systemDefault()
+    val today = Instant.ofEpochMilli(clock).atZone(zone).toLocalDate()
+    val week = assignmentsDueThisWeek(assignments, today, zone)
+    val dueSoon = week.count { !it.isCompleted && it.dueDate > clock }
+    val completed = week.count { it.isCompleted }
     val visibleAssignments = when (selectedFilter) {
-        AssignmentFilter.TODAY -> assignments.filter { it.dueDate >= todayStart && it.dueDate < tomorrowStart }
-        AssignmentFilter.THIS_WEEK -> assignments.filter { it.dueDate >= todayStart && it.dueDate < weekEnd }
+        AssignmentFilter.TODAY -> assignments.filter { Instant.ofEpochMilli(it.dueDate).atZone(zone).toLocalDate() == today }
+        AssignmentFilter.THIS_WEEK -> week
         AssignmentFilter.ALL_TASKS -> assignments
     }
 
-    Column(
+    LazyColumn(
         modifier = Modifier
             .fillMaxSize()
             .background(WarmBackground)
-            .padding(horizontal = 24.dp)
+            .padding(horizontal = 24.dp),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp)
     ) {
+        item {
         Spacer(Modifier.height(24.dp))
 
         // Greeting and profile
@@ -159,7 +162,7 @@ fun DashboardScreen(
                 Spacer(Modifier.height(8.dp))
 
                 Text(
-                    text = "${assignments.size} assignments",
+                    text = "${week.size} ${if (week.size == 1) "assignment" else "assignments"}",
                     fontSize = 23.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color.White
@@ -177,8 +180,8 @@ fun DashboardScreen(
 
                 LinearProgressIndicator(
                     progress = {
-                        if (assignments.isEmpty()) 0f
-                        else completed.toFloat() / assignments.size
+                        if (week.isEmpty()) 0f
+                        else completed.toFloat() / week.size
                     },
                     modifier = Modifier
                         .fillMaxWidth()
@@ -194,9 +197,7 @@ fun DashboardScreen(
 
         syncError?.let { message ->
             Text(message, color = Danger)
-            androidx.compose.material3.TextButton(onClick = {
-                com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid?.let(app.repository::retrySync)
-            }) { Text("Retry cloud sync") }
+            androidx.compose.material3.TextButton(onClick = onRetrySync) { Text("Retry cloud sync") }
         }
         if (assignments.any { it.syncStatus == "PENDING" }) Text("Changes saved on this device. Waiting for cloud sync.", color = MutedText)
 
@@ -211,12 +212,13 @@ fun DashboardScreen(
             Column(
                 modifier = Modifier.padding(16.dp)
             ) {
-                Text(
-                    text = "Coming up",
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Ink
-                )
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Coming up", fontSize = 18.sp, fontWeight = FontWeight.Bold,
+                        color = Ink, modifier = Modifier.weight(1f))
+                    androidx.compose.material3.TextButton(onClick = { selectedFilter = AssignmentFilter.ALL_TASKS }) {
+                        Text("See all", color = PrimaryTeal)
+                    }
+                }
 
                 Spacer(Modifier.height(14.dp))
 
@@ -253,19 +255,20 @@ fun DashboardScreen(
 
         Spacer(Modifier.height(16.dp))
 
+        }
         when {
-            uiState.isLoading -> {
+            uiState.isLoading -> item {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(1f),
+                        .height(96.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     CircularProgressIndicator(color = PrimaryTeal)
                 }
             }
 
-            uiState.error != null -> {
+            uiState.error != null -> item {
                 Text(
                     text = uiState.error ?: "Unable to load assignments",
                     color = Danger,
@@ -273,7 +276,7 @@ fun DashboardScreen(
                 )
             }
 
-            visibleAssignments.isEmpty() -> {
+            visibleAssignments.isEmpty() -> item {
                 Text(
                     text = when (selectedFilter) {
                         AssignmentFilter.TODAY ->
@@ -290,39 +293,18 @@ fun DashboardScreen(
                 )
             }
 
-            else -> {
-                LazyColumn(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    items(
-                        items = visibleAssignments,
-                        key = { it.id }
-                    ) { assignment ->
-                        DashboardAssignmentCard(
-                            title = assignment.title,
-                            course = assignment.course,
-                            dueLabel = java.text.SimpleDateFormat(
-                                "dd MMM yyyy",
-                                java.util.Locale.getDefault()
-                            ).format(java.util.Date(assignment.dueDate)),
-                            dueTimeLabel = java.text.SimpleDateFormat(
-                                "HH:mm",
-                                java.util.Locale.getDefault()
-                            ).format(java.util.Date(assignment.dueDate)),
-                            status = when {
-                                assignment.isCompleted -> DashboardAssignmentStatus.COMPLETED
-                                assignment.dueDate < System.currentTimeMillis() -> DashboardAssignmentStatus.OVERDUE
-                                assignment.dueDate < tomorrowStart -> DashboardAssignmentStatus.DUE_TODAY
-                                assignment.dueDate < now.plusDays(2).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli() -> DashboardAssignmentStatus.DUE_TOMORROW
-                                else -> DashboardAssignmentStatus.UPCOMING
-                            },
-                            onClick = {
-                                onAssignmentClick(assignment.id)
-                            }
-                        )
-                    }
-                }
+            else -> items(visibleAssignments, key = { it.id }) { assignment ->
+                DashboardAssignmentCard(
+                    title = assignment.title,
+                    course = assignment.course,
+                    dueLabel = java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.getDefault())
+                        .format(java.util.Date(assignment.dueDate)),
+                    dueTimeLabel = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
+                        .format(java.util.Date(assignment.dueDate)),
+                    status = assignment.deadlineStatus(clock, zone),
+                    onClick = { onAssignmentClick(assignment.id) }
+                )
+                Spacer(Modifier.height(12.dp))
             }
         }
     }
@@ -337,7 +319,7 @@ private fun FilterPill(
 ) {
     Surface(
         onClick = onClick,
-        modifier = modifier.height(28.dp),
+        modifier = modifier.height(48.dp),
         shape = RoundedCornerShape(50),
         color = if (selected) SoftMint else Color.Transparent
     ) {
