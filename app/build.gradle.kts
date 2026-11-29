@@ -19,6 +19,9 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        if (providers.gradleProperty("android.testInstrumentationRunnerArguments.liveSync").orNull != "true") {
+            testInstrumentationRunnerArguments["notClass"] = "edu.uph.learn.taskreminder.AssignmentLiveSyncTest"
+        }
     }
 
     buildTypes {
