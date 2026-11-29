@@ -46,8 +46,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import edu.uph.learn.taskreminder.data.assignment.AssignmentDatabase
-import edu.uph.learn.taskreminder.data.assignment.AssignmentRepository
 import edu.uph.learn.taskreminder.data.assignment.AssignmentService
 import edu.uph.learn.taskreminder.domain.assignment.AssignmentField
 import edu.uph.learn.taskreminder.domain.assignment.AssignmentValidator
@@ -70,26 +68,34 @@ import java.util.TimeZone
 @Composable
 fun CreateAssignmentScreen(
     onBack: () -> Unit,
-    onCreated: () -> Unit
+    onCreated: () -> Unit,
+    assignment: edu.uph.learn.taskreminder.data.assignment.Assignment? = null
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
 
     val viewModel: AssignmentViewModel = viewModel(
         factory = remember(context) {
-            val database = AssignmentDatabase.getInstance(context)
-            val repository = (context.applicationContext as edu.uph.learn.taskreminder.TaskReminderApplication).repository
-            val service = AssignmentService(repository)
+            val app = context.applicationContext as edu.uph.learn.taskreminder.TaskReminderApplication
+            val service = AssignmentService(app.repository)
 
             AssignmentViewModelFactory(service)
         }
     )
 
+    val uid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid.orEmpty()
+    val defaults = remember(uid) { context.getSharedPreferences("reminder_defaults_$uid", android.content.Context.MODE_PRIVATE) }
+    var reminderEnabled by androidx.compose.runtime.saveable.rememberSaveable(assignment?.id) {
+        mutableStateOf(assignment?.reminderEnabled ?: defaults.getBoolean("enabled", false))
+    }
+    var reminderMinutes by androidx.compose.runtime.saveable.rememberSaveable(assignment?.id) {
+        mutableLongStateOf(assignment?.reminderTime?.let { (assignment.dueDate - it) / 60_000 } ?: defaults.getLong("minutes", 1440))
+    }
     // Form fields
-    var title by remember { mutableStateOf("") }
-    var course by remember { mutableStateOf("") }
-    var notes by remember { mutableStateOf("") }
-    var dueDateTime by remember {
-        mutableLongStateOf(defaultDueDateTime())
+    var title by androidx.compose.runtime.saveable.rememberSaveable(assignment?.id) { mutableStateOf(assignment?.title.orEmpty()) }
+    var course by androidx.compose.runtime.saveable.rememberSaveable(assignment?.id) { mutableStateOf(assignment?.course.orEmpty()) }
+    var notes by androidx.compose.runtime.saveable.rememberSaveable(assignment?.id) { mutableStateOf(assignment?.description.orEmpty()) }
+    var dueDateTime by androidx.compose.runtime.saveable.rememberSaveable(assignment?.id) {
+        mutableLongStateOf(assignment?.dueDate ?: defaultDueDateTime())
     }
 
     // Form state
@@ -118,7 +124,7 @@ fun CreateAssignmentScreen(
             .padding(24.dp)
     ) {
         InternalHeader(
-            title = "New Assignment",
+            title = if (assignment == null) "New Assignment" else "Edit Assignment",
             subtitle = "Capture the details now; stay ahead later.",
             onBackClick = onBack
         )
@@ -162,6 +168,7 @@ fun CreateAssignmentScreen(
                 viewModel.clearError()
             },
             placeholder = "Add instructions or things to remember",
+            errorMessage = fieldErrors[AssignmentField.DESCRIPTION],
             minLines = 3,
             maxLines = 5
         )
@@ -283,6 +290,13 @@ fun CreateAssignmentScreen(
             )
         }
 
+        Spacer(Modifier.height(20.dp))
+        edu.uph.learn.taskreminder.ui.profile.ReminderOptions(
+            reminderEnabled, reminderMinutes,
+            { reminderEnabled = it },
+            { reminderMinutes = it }
+        )
+
         errorMessage?.let {
             Spacer(Modifier.height(12.dp))
             Text(
@@ -297,12 +311,14 @@ fun CreateAssignmentScreen(
 
         Button(
             onClick = {
-                val errors = AssignmentValidator.validateCreate(
+                var errors = AssignmentValidator.validateCreate(
                     title = title,
                     course = course,
-                    dueDate = dueDateTime
+                    dueDate = dueDateTime,
+                    description = notes
                 )
 
+                if (assignment != null && dueDateTime == assignment.dueDate) errors = errors - AssignmentField.DUE_DATE
                 fieldErrors = errors
                 viewModel.clearError()
 
@@ -312,6 +328,8 @@ fun CreateAssignmentScreen(
                         course = course,
                         description = notes,
                         dueDate = dueDateTime,
+                        reminderMinutes = if (reminderEnabled) reminderMinutes else null,
+                        assignmentId = assignment?.id,
                         onSaved = onCreated
                     )
                 }

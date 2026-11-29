@@ -62,6 +62,8 @@ fun DashboardScreen(
         mutableStateOf(AssignmentFilter.TODAY)
     }
 
+    val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as edu.uph.learn.taskreminder.TaskReminderApplication
+    val syncError by app.repository.syncError.collectAsStateWithLifecycle()
     val assignments = uiState.assignments
     val now = java.time.LocalDate.now()
     val todayStart = now.atStartOfDay(ZoneId.systemDefault())
@@ -77,10 +79,9 @@ fun DashboardScreen(
         .toEpochMilli()
 
     val dueToday = assignments.count { it.dueDate >= todayStart && it.dueDate < tomorrowStart }
-    val dueSoon = assignments.count { it.dueDate >= todayStart && it.dueDate < weekEnd  }
+    val dueSoon = assignments.count { !it.isCompleted && it.dueDate >= todayStart && it.dueDate < weekEnd }
 
-    // Replace this with your actual completion property.
-    val completed = 0
+    val completed = assignments.count { it.isCompleted }
 
     val visibleAssignments = when (selectedFilter) {
         AssignmentFilter.TODAY -> assignments.filter { it.dueDate >= todayStart && it.dueDate < tomorrowStart }
@@ -190,6 +191,14 @@ fun DashboardScreen(
         }
 
         Spacer(Modifier.height(24.dp))
+
+        syncError?.let { message ->
+            Text(message, color = Danger)
+            androidx.compose.material3.TextButton(onClick = {
+                com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid?.let(app.repository::retrySync)
+            }) { Text("Retry cloud sync") }
+        }
+        if (assignments.any { it.syncStatus == "PENDING" }) Text("Changes saved on this device. Waiting for cloud sync.", color = MutedText)
 
         // Coming up section
         Card(
@@ -301,7 +310,13 @@ fun DashboardScreen(
                                 "HH:mm",
                                 java.util.Locale.getDefault()
                             ).format(java.util.Date(assignment.dueDate)),
-                            status = DashboardAssignmentStatus.UPCOMING,
+                            status = when {
+                                assignment.isCompleted -> DashboardAssignmentStatus.COMPLETED
+                                assignment.dueDate < System.currentTimeMillis() -> DashboardAssignmentStatus.OVERDUE
+                                assignment.dueDate < tomorrowStart -> DashboardAssignmentStatus.DUE_TODAY
+                                assignment.dueDate < now.plusDays(2).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli() -> DashboardAssignmentStatus.DUE_TOMORROW
+                                else -> DashboardAssignmentStatus.UPCOMING
+                            },
                             onClick = {
                                 onAssignmentClick(assignment.id)
                             }

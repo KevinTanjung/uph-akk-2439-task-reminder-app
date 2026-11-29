@@ -14,6 +14,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -31,8 +32,6 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import edu.uph.learn.taskreminder.data.assignment.AssignmentDatabase
-import edu.uph.learn.taskreminder.data.assignment.AssignmentRepository
 import edu.uph.learn.taskreminder.data.assignment.AssignmentService
 import edu.uph.learn.taskreminder.data.auth.AuthService
 import edu.uph.learn.taskreminder.ui.auth.EditPasswordScreen
@@ -64,19 +63,24 @@ object Routes {
     const val EDIT_PASSWORD = "edit_password"
     const val EDIT_SCHEDULE = "edit_schedule"
     const val CREATE_ASSIGNMENT = "create_assignment"
-    const val VIEW_ASSIGNMENT = "view_assignment"
-    const val EDIT_ASSIGNMENT = "edit_assignment"
+    const val VIEW_ASSIGNMENT = "view_assignment/{assignmentId}"
+    const val EDIT_ASSIGNMENT = "edit_assignment/{assignmentId}"
 }
 
 private val mainRoutes = setOf(Routes.DASHBOARD, Routes.CALENDAR, Routes.PROFILE)
 private val protectedRoutes = mainRoutes + setOf(
+    Routes.EDIT_PASSWORD,
+    Routes.EDIT_SCHEDULE,
     Routes.CREATE_ASSIGNMENT,
     Routes.VIEW_ASSIGNMENT,
     Routes.EDIT_ASSIGNMENT
 )
 
 @Composable
-fun AppNavigation() {
+fun AppNavigation(notificationTask: Pair<String, String>? = null, onNotificationHandled: () -> Unit = {}) {
+    val app = LocalContext.current.applicationContext as edu.uph.learn.taskreminder.TaskReminderApplication
+    val service = remember(app) { AssignmentService(app.repository) }
+    var currentUserId by remember { mutableStateOf<String?>(null) }
     val navController = rememberNavController()
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
@@ -92,6 +96,7 @@ fun AppNavigation() {
     DisposableEffect(Unit) {
         val listener = AuthService.addAuthStateListener { user ->
             Log.d("AppNavigation", "Current user: ${user?.uid ?: "None"}")
+            currentUserId = user?.uid
             isAuthenticated = user != null
             authStateResolved = true
         }
@@ -144,6 +149,13 @@ fun AppNavigation() {
                     launchSingleTop = true
                 }
             }
+        }
+    }
+
+    LaunchedEffect(notificationTask, isAuthenticated, currentRoute) {
+        if (notificationTask != null && isAuthenticated && currentRoute in protectedRoutes) {
+            if (notificationTask.first == currentUserId) navController.navigate("view_assignment/${android.net.Uri.encode(notificationTask.second)}") { launchSingleTop = true }
+            onNotificationHandled()
         }
     }
 
@@ -216,20 +228,16 @@ fun AppNavigation() {
                 )
             }
             composable(Routes.DASHBOARD) {
-                val context = LocalContext.current
+                if (currentUserId == null) return@composable
                 val dashboardViewModel: DashboardViewModel = viewModel(
-                    factory = remember(context) {
-                        val database = AssignmentDatabase.getInstance(context)
-                        val repository = (context.applicationContext as edu.uph.learn.taskreminder.TaskReminderApplication).repository
-                        val service = AssignmentService(repository)
-                        DashboardViewModelFactory(service)
-                    }
+                    key = "dashboard-$currentUserId",
+                    factory = remember(service) { DashboardViewModelFactory(service) }
                 )
                 DashboardScreen(
                     viewModel = dashboardViewModel,
                     onProfileClick = { navController.navigate(Routes.PROFILE) },
                     onAssignmentClick = { assignmentId ->
-                        // TODO: Navigate to View Assignment
+                        navController.navigate("view_assignment/$assignmentId")
                     }
                 )
             }
@@ -267,7 +275,10 @@ fun AppNavigation() {
                 )
             }
             composable(Routes.EDIT_SCHEDULE) {
-                PlaceholderScreen("Edit Schedule")
+                edu.uph.learn.taskreminder.ui.profile.ReminderSettingsScreen(
+                    onBack = { navController.popBackStack() },
+                    onSaved = { navController.popBackStack() }
+                )
             }
             composable(Routes.CREATE_ASSIGNMENT) {
                 CreateAssignmentScreen(
@@ -285,11 +296,13 @@ fun AppNavigation() {
                     }
                 )
             }
-            composable(Routes.VIEW_ASSIGNMENT) {
-                PlaceholderScreen("View Assignment")
+            composable(Routes.VIEW_ASSIGNMENT) { entry ->
+                AssignmentDestination(entry.arguments?.getString("assignmentId"), service, false,
+                    { navController.popBackStack() }, { id -> navController.navigate("edit_assignment/$id") })
             }
-            composable(Routes.EDIT_ASSIGNMENT) {
-                PlaceholderScreen("Edit Assignment")
+            composable(Routes.EDIT_ASSIGNMENT) { entry ->
+                AssignmentDestination(entry.arguments?.getString("assignmentId"), service, true,
+                    { navController.popBackStack() }, {})
             }
         }
     }
@@ -310,5 +323,25 @@ private fun PlaceholderScreen(title: String) {
         ) {
             Text("$title Screen")
         }
+    }
+}
+
+@Composable
+private fun AssignmentDestination(id: String?, service: AssignmentService, editing: Boolean, onBack: () -> Unit, onEdit: (String) -> Unit) {
+    val uid = AuthService.getCurrentUser()?.uid ?: return
+    val flow = remember(uid, service) { service.observeAssignmentsForCurrentUser() }
+    val tasks by flow.collectAsState(initial = null)
+    val task = tasks?.find { it.id == id }
+    if (tasks == null) {
+        androidx.compose.material3.CircularProgressIndicator()
+    } else if (task == null) {
+        Column(Modifier.padding(24.dp)) {
+            Text("Assignment not found. It may have been deleted or may still be syncing.")
+            androidx.compose.material3.TextButton(onClick = onBack) { Text("Back") }
+        }
+    } else if (editing) {
+        CreateAssignmentScreen(onBack = onBack, onCreated = onBack, assignment = task)
+    } else {
+        edu.uph.learn.taskreminder.ui.dashboard.AssignmentDetailScreen(task, service, onBack, { onEdit(task.id) })
     }
 }

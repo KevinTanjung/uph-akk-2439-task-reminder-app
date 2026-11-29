@@ -23,6 +23,8 @@ class AssignmentViewModel(
         course: String,
         description: String,
         dueDate: Long,
+        reminderMinutes: Long? = null,
+        assignmentId: String? = null,
         onSaved: () -> Unit
     ) {
         if (_isCreating.value) return
@@ -32,11 +34,13 @@ class AssignmentViewModel(
 
         viewModelScope.launch {
             try {
-                service.createAssignment(
+                if (assignmentId != null) service.update(assignmentId, title, course, description, dueDate, reminderMinutes)
+                else service.createAssignment(
                     title = title,
                     course = course,
                     description = description,
-                    dueDate = dueDate
+                    dueDate = dueDate,
+                    reminderMinutes = reminderMinutes
                 )
                 onSaved()
             } catch (e: CancellationException) {
