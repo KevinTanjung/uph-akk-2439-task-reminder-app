@@ -2,14 +2,8 @@ package edu.uph.learn.taskreminder.navigation
 
 import android.util.Log
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -45,6 +39,7 @@ import edu.uph.learn.taskreminder.ui.dashboard.CreateAssignmentScreen
 import edu.uph.learn.taskreminder.ui.dashboard.DashboardScreen
 import edu.uph.learn.taskreminder.ui.dashboard.DashboardViewModel
 import edu.uph.learn.taskreminder.ui.dashboard.DashboardViewModelFactory
+import edu.uph.learn.taskreminder.ui.calendar.CalendarScreen
 import edu.uph.learn.taskreminder.ui.profile.ProfileScreen
 import edu.uph.learn.taskreminder.ui.splash.SplashScreen
 import edu.uph.learn.taskreminder.ui.theme.WarmBackground
@@ -242,7 +237,18 @@ fun AppNavigation(notificationTask: Pair<String, String>? = null, onNotification
                 )
             }
             composable(Routes.CALENDAR) {
-                PlaceholderScreen("Calendar")
+                if (currentUserId == null) return@composable
+                val calendarViewModel: DashboardViewModel = viewModel(
+                    key = "calendar-$currentUserId",
+                    factory = remember(service) { DashboardViewModelFactory(service) }
+                )
+                val calendarState by calendarViewModel.uiState.collectAsState()
+                CalendarScreen(
+                    state = calendarState,
+                    onAssignmentClick = { assignmentId ->
+                        navController.navigate("view_assignment/$assignmentId")
+                    }
+                )
             }
             composable(Routes.PROFILE) {
                 ProfileScreen(
@@ -304,24 +310,6 @@ fun AppNavigation(notificationTask: Pair<String, String>? = null, onNotification
                 AssignmentDestination(entry.arguments?.getString("assignmentId"), service, true,
                     { navController.popBackStack() }, {})
             }
-        }
-    }
-}
-
-@Composable
-private fun PlaceholderScreen(title: String) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .background(WarmBackground)
-            .padding(24.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.Center
-        ) {
-            Text("$title Screen")
         }
     }
 }
