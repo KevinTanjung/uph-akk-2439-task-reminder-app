@@ -19,9 +19,15 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        val excludedTests = mutableListOf<String>()
         if (providers.gradleProperty("android.testInstrumentationRunnerArguments.liveSync").orNull != "true") {
-            testInstrumentationRunnerArguments["notClass"] = "edu.uph.learn.taskreminder.AssignmentLiveSyncTest"
+            excludedTests += "edu.uph.learn.taskreminder.AssignmentLiveSyncTest"
         }
+        if (providers.gradleProperty("android.testInstrumentationRunnerArguments.deviceScenarios").orNull != "true") {
+            excludedTests += "edu.uph.learn.taskreminder.ReminderPermissionDialogTest"
+            excludedTests += "edu.uph.learn.taskreminder.ReminderBackgroundScenarioTest"
+        }
+        if (excludedTests.isNotEmpty()) testInstrumentationRunnerArguments["notClass"] = excludedTests.joinToString(",")
     }
 
     buildTypes {
