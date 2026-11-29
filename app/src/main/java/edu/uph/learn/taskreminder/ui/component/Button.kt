@@ -25,10 +25,12 @@ import edu.uph.learn.taskreminder.ui.theme.interFamily
 @Composable
 fun PrimaryButton(
     label: String,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    enabled: Boolean = true
 ) {
     Button(
         onClick = onClick,
+        enabled = enabled,
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp),

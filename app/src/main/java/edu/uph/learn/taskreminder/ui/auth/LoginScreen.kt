@@ -48,7 +48,7 @@ fun LoginScreen(
     onClickResetPassword: () -> Unit
 ) {
     // Form Fields
-    var email by remember { mutableStateOf("") }
+    var email by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
 
     // Form State
@@ -149,7 +149,8 @@ fun LoginScreen(
         }
 
         PrimaryButton(
-            if (isLoggingIn) "Logging in..." else "Log In",
+            enabled = !isLoggingIn,
+            label = if (isLoggingIn) "Logging in..." else "Log In",
             onClick = {
                 if (isLoggingIn) {
                     return@PrimaryButton
@@ -169,6 +170,8 @@ fun LoginScreen(
                         val user = AuthService.login(email, password)
                         Log.d("LoginScreen", "User logged in: ${user.uid}")
                         onLoginSuccess()
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: FirebaseNetworkException) {
                         errorMessage =  "Network error. Please try again."
                     } catch (e: FirebaseAuthException) {

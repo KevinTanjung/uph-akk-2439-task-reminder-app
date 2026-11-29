@@ -11,6 +11,9 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.error
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -81,7 +84,10 @@ fun FormField(
                 minLines = minLines ?: 1,
                 maxLines = maxLines ?: Int.MAX_VALUE,
                 shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth().then(modifier ?: Modifier),
+                modifier = Modifier.fillMaxWidth().then(modifier ?: Modifier).semantics {
+                    contentDescription = label
+                    errorMessage?.let { error(it) }
+                },
                 colors = OutlinedTextFieldDefaults.colors(
                     unfocusedBorderColor = SoftMint,
                     focusedBorderColor = PrimaryTeal,
@@ -93,7 +99,7 @@ fun FormField(
                 ),
                 keyboardOptions = KeyboardOptions(
                     capitalization = if (keyboardType == KeyboardType.Email) KeyboardCapitalization.None else KeyboardCapitalization.Unspecified,
-                    keyboardType = keyboardType
+                    keyboardType = if (isPassword) KeyboardType.Password else keyboardType
                 )
             )
             if (errorMessage != null) {

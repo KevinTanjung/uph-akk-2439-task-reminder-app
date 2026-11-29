@@ -38,6 +38,8 @@ class EditPasswordViewModel : ViewModel() {
                     newPassword = newPassword
                 )
                 _events.send(EditPasswordUiEvent.PasswordUpdated)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: FirebaseNetworkException) {
                 Log.e("EditPasswordScreen", "FirebaseNetworkException on edit password: ${e.message}", e)
                 _errorMessage.value = "Network error. Please try again."

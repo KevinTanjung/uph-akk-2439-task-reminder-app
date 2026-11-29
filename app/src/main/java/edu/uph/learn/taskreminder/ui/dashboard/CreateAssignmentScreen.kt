@@ -40,6 +40,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -191,41 +193,16 @@ fun CreateAssignmentScreen(
 
                 Spacer(Modifier.height(6.dp))
 
-                Box(modifier = Modifier.fillMaxWidth()) {
-                    OutlinedTextField(
-                        value = dateFormatter.format(Date(dueDateTime)),
-                        onValueChange = {},
-                        readOnly = true,
-                        modifier = Modifier.fillMaxWidth(),
-                        textStyle = TextStyle(
-                            color = Ink,
-                            fontSize = 14.sp,
-                            fontFamily = interFamily
-                        ),
-                        isError = fieldErrors[AssignmentField.DUE_DATE] != null,
-                        singleLine = true,
-                        colors = OutlinedTextFieldDefaults.colors(
-                            unfocusedBorderColor = SoftMint,
-                            focusedBorderColor = PrimaryTeal,
-                            errorBorderColor = Danger,
-                            unfocusedTextColor = Ink,
-                            focusedTextColor = Ink,
-                            unfocusedPlaceholderColor = MutedText,
-                            focusedPlaceholderColor = MutedText
-                        )
-                    )
-
-                    Box(
-                        modifier = Modifier
-                            .matchParentSize()
-                            .clickable {
-                                showDatePicker = true
-                                Log.d(
-                                    "CreateAssignmentScreen",
-                                    "Clicked showDatePicker"
-                                )
-                            }
-                    )
+                androidx.compose.material3.Surface(
+                    onClick = { showDatePicker = true }, enabled = !isCreating,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                    shape = RoundedCornerShape(16.dp), color = Color.White,
+                    border = androidx.compose.foundation.BorderStroke(1.dp,
+                        if (fieldErrors[AssignmentField.DUE_DATE] != null) Danger else SoftMint)
+                ) {
+                    Text(dateFormatter.format(Date(dueDateTime)), color = Ink, fontFamily = interFamily,
+                        fontSize = 14.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 16.dp)
+                            .semantics { contentDescription = "Choose due date, ${dateFormatter.format(Date(dueDateTime))}" })
                 }
             }
 
@@ -241,41 +218,16 @@ fun CreateAssignmentScreen(
 
                 Spacer(Modifier.height(6.dp))
 
-                Box(modifier = Modifier.fillMaxWidth()) {
-                    OutlinedTextField(
-                        value = timeFormatter.format(Date(dueDateTime)),
-                        onValueChange = {},
-                        readOnly = true,
-                        modifier = Modifier.fillMaxWidth(),
-                        textStyle = TextStyle(
-                            color = Ink,
-                            fontSize = 14.sp,
-                            fontFamily = interFamily
-                        ),
-                        isError = fieldErrors[AssignmentField.DUE_DATE] != null,
-                        singleLine = true,
-                        colors = OutlinedTextFieldDefaults.colors(
-                            unfocusedBorderColor = SoftMint,
-                            focusedBorderColor = PrimaryTeal,
-                            errorBorderColor = Danger,
-                            unfocusedTextColor = Ink,
-                            focusedTextColor = Ink,
-                            unfocusedPlaceholderColor = MutedText,
-                            focusedPlaceholderColor = MutedText
-                        )
-                    )
-
-                    Box(
-                        modifier = Modifier
-                            .matchParentSize()
-                            .clickable {
-                                showTimePicker = true
-                                Log.d(
-                                    "CreateAssignmentScreen",
-                                    "Clicked showTimePicker"
-                                )
-                            }
-                    )
+                androidx.compose.material3.Surface(
+                    onClick = { showTimePicker = true }, enabled = !isCreating,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                    shape = RoundedCornerShape(16.dp), color = Color.White,
+                    border = androidx.compose.foundation.BorderStroke(1.dp,
+                        if (fieldErrors[AssignmentField.DUE_DATE] != null) Danger else SoftMint)
+                ) {
+                    Text(timeFormatter.format(Date(dueDateTime)), color = Ink, fontFamily = interFamily,
+                        fontSize = 14.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 16.dp)
+                            .semantics { contentDescription = "Choose due time, ${timeFormatter.format(Date(dueDateTime))}" })
                 }
             }
         }
@@ -293,8 +245,8 @@ fun CreateAssignmentScreen(
         Spacer(Modifier.height(20.dp))
         edu.uph.learn.taskreminder.ui.profile.ReminderOptions(
             reminderEnabled, reminderMinutes,
-            { reminderEnabled = it },
-            { reminderMinutes = it }
+            { reminderEnabled = it; viewModel.clearError() },
+            { reminderMinutes = it; viewModel.clearError() }
         )
 
         errorMessage?.let {
@@ -371,6 +323,7 @@ fun CreateAssignmentScreen(
                         datePickerState.selectedDateMillis?.let { utcMillis ->
                             dueDateTime = dueDateTime.withLocalDate(utcMillis)
                             fieldErrors = fieldErrors - AssignmentField.DUE_DATE
+                            viewModel.clearError()
                         }
                         showDatePicker = false
                     }
@@ -414,6 +367,7 @@ fun CreateAssignmentScreen(
                             minute = timePickerState.minute
                         )
                         fieldErrors = fieldErrors - AssignmentField.DUE_DATE
+                        viewModel.clearError()
                         showTimePicker = false
                     }
                 ) {

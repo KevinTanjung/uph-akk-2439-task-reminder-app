@@ -45,7 +45,7 @@ fun RegisterScreen(
     onBackToLogin: () -> Unit
 ) {
     // Form Fields
-    var email by remember { mutableStateOf("") }
+    var email by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var passwordConfirmation by remember { mutableStateOf("") }
 
@@ -142,6 +142,7 @@ fun RegisterScreen(
         }
 
         PrimaryButton(
+            enabled = !isRegistering,
             label = if (isRegistering) "Creating Account..." else "Create Account",
             onClick = {
                 if (isRegistering) {
@@ -160,6 +161,8 @@ fun RegisterScreen(
                         val user = AuthService.register(email, password)
                         Log.d("RegisterScreen", "User registered: ${user.uid}")
                         onRegisterSuccess()
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: FirebaseNetworkException) {
                         errorMessage =  "Network error. Please try again."
                     } catch (e: FirebaseAuthException) {

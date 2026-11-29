@@ -48,7 +48,7 @@ fun ResetPasswordScreen(
     onBackToLogin: () -> Unit
 ) {
     // Form Fields
-    var email by remember { mutableStateOf("") }
+    var email by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
 
     // Form State
     var fieldErrors by remember { mutableStateOf(mapOf<AuthField, String>()) }
@@ -125,6 +125,7 @@ fun ResetPasswordScreen(
         }
 
         PrimaryButton(
+            enabled = !isSending,
             label = if (isSending) "Sending Instructions..." else "Send Reset Instructions",
             onClick = {
                 if (isSending) {
@@ -146,6 +147,8 @@ fun ResetPasswordScreen(
                         AuthService.sendPasswordResetEmail(email)
                         successMessage = "If an account exists for this email, password-reset " +
                                 "instructions may be sent. Check your inbox and spam folder."
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: FirebaseNetworkException) {
                         errorMessage = "Network error. Please try again."
                     } catch (e: FirebaseAuthException) {

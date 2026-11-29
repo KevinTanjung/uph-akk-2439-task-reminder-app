@@ -127,6 +127,7 @@ fun EditPasswordScreen(
         }
 
         PrimaryButton(
+            enabled = !isEditingPassword,
             label = if (isEditingPassword) "Saving Password..." else "Save Password",
             onClick = {
                 if (isEditingPassword) {
