@@ -1,0 +1,67 @@
+package edu.uph.learn.taskreminder
+
+import android.app.Application
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.ListenerRegistration
+import edu.uph.learn.taskreminder.data.assignment.*
+import edu.uph.learn.taskreminder.reminder.ReminderScheduler
+import kotlinx.coroutines.*
+
+class TaskReminderApplication : Application() {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    val scheduler by lazy { ReminderScheduler(this) }
+    val repository by lazy {
+        AssignmentRepository(AssignmentDatabase.getInstance(this), scheduler, { AssignmentSyncWorker.enqueue(this, it) })
+    }
+    private var observation: Job? = null
+    private var remoteListener: ListenerRegistration? = null
+    private var activeUser: String? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        scheduler
+        FirebaseAuth.getInstance().addAuthStateListener { auth ->
+            val userId = auth.currentUser?.uid
+            if (userId == activeUser && observation != null) return@addAuthStateListener
+            activeUser = userId
+            observation?.cancel()
+            remoteListener?.remove()
+            scheduler.cancelAll()
+            repository.reportSyncError(null)
+            if (userId != null) {
+                observation = scope.launch {
+                    repository.observeAll(userId).collect { tasks ->
+                        if (activeUser == userId) tasks.forEach(scheduler::update)
+                    }
+                }
+                AssignmentSyncWorker.enqueue(this, userId)
+                remoteListener = repository.collection(userId).addSnapshotListener { snapshot, error ->
+                    if (activeUser != userId) return@addSnapshotListener
+                    if (error != null) repository.reportSyncError("Cloud sync unavailable: ${error.message}")
+                    else if (snapshot != null && !snapshot.metadata.isFromCache) scope.launch {
+                        try {
+                            for (document in snapshot.documents) {
+                                if (activeUser != userId) break
+                                repository.merge(AssignmentDocument.decode(document.id, userId, document.data!!))
+                            }
+                            repository.reportSyncError(null)
+                        } catch (e: CancellationException) { throw e
+                        } catch (e: Exception) { repository.reportSyncError("Unable to read cloud assignments: ${e.message}") }
+                    }
+                }
+            }
+        }
+    }
+
+    fun restoreReminders(onFinished: () -> Unit = {}) {
+        scope.launch {
+            try {
+                val userId = FirebaseAuth.getInstance().currentUser?.uid
+                if (userId != null) {
+                    val tasks = AssignmentDatabase.getInstance(this@TaskReminderApplication).assignmentDao().getAll(userId)
+                    if (FirebaseAuth.getInstance().currentUser?.uid == userId) tasks.forEach(scheduler::update)
+                } else scheduler.cancelAll()
+            } finally { onFinished() }
+        }
+    }
+}

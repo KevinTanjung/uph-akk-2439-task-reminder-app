@@ -77,7 +77,7 @@ fun CreateAssignmentScreen(
     val viewModel: AssignmentViewModel = viewModel(
         factory = remember(context) {
             val database = AssignmentDatabase.getInstance(context)
-            val repository = AssignmentRepository(database.assignmentDao())
+            val repository = (context.applicationContext as edu.uph.learn.taskreminder.TaskReminderApplication).repository
             val service = AssignmentService(repository)
 
             AssignmentViewModelFactory(service)
