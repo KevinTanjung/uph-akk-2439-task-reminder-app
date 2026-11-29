@@ -1,0 +1,35 @@
+// Private assignments live at users/{Firebase UID}/assignments/{assignment ID}.
+// Times are epoch milliseconds to match Room. Deletion records remain for offline sync.
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{userId}/assignments/{assignmentId} {
+      function owner() {
+        return request.auth != null && request.auth.uid == userId && userId.size() <= 128;
+      }
+      function validAssignment() {
+        let d = request.resource.data;
+        return d.keys().hasAll(['user_id', 'title', 'course', 'description', 'due_date',
+                   'is_completed', 'reminder_time', 'reminder_enabled', 'updated_at', 'is_deleted'])
+          && d.keys().hasOnly(['user_id', 'title', 'course', 'description', 'due_date',
+                   'is_completed', 'reminder_time', 'reminder_enabled', 'updated_at', 'is_deleted'])
+          && d.user_id is string && d.user_id == userId && d.user_id.size() <= 128
+          && d.title is string && d.title.size() > 0 && d.title.size() <= 200
+          && d.course is string && d.course.size() > 0 && d.course.size() <= 120
+          && d.description is string && d.description.size() <= 5000
+          && d.due_date is int && d.due_date > 0 && d.due_date <= 253402300799999
+          && d.updated_at is int && d.updated_at > 0 && d.updated_at <= 253402300799999
+          && d.is_completed is bool && d.is_deleted is bool && d.reminder_enabled is bool
+          && (d.reminder_time == null || (d.reminder_time is int && d.reminder_time > 0 && d.reminder_time < d.due_date))
+          && (!d.reminder_enabled || d.reminder_time is int);
+      }
+      allow read: if owner();
+      allow create: if owner() && validAssignment();
+      allow update: if owner() && validAssignment()
+        && request.resource.data.updated_at >= resource.data.updated_at
+        && (!resource.data.is_deleted || request.resource.data.is_deleted);
+      // Keep deletion records so offline devices cannot restore deleted assignments.
+      allow delete: if false;
+    }
+  }
+}
