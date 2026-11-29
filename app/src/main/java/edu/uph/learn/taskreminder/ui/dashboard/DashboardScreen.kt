@@ -64,7 +64,7 @@ fun DashboardScreen(
     val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as edu.uph.learn.taskreminder.TaskReminderApplication
     val syncError by app.repository.syncError.collectAsStateWithLifecycle()
     DashboardContent(uiState, syncError, onProfileClick, onAssignmentClick) {
-        com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid?.let(app.repository::retrySync)
+        app.retrySync()
     }
 }
 

@@ -76,6 +76,7 @@ class AssignmentLiveSyncTest {
             }
             Log.i("LiveSyncTest", "WorkManager uploaded the queued task after reconnecting.")
 
+            withContext(Dispatchers.Main.immediate) { app.retrySync() }
             val beforeEdit = remote.get(Source.SERVER).await()
             remote.update(mapOf("title" to "Edited on second client", "updated_at" to maxOf(
                 System.currentTimeMillis(), requireNotNull(beforeEdit.getLong("updated_at")) + 1
@@ -84,7 +85,7 @@ class AssignmentLiveSyncTest {
                 while (dao.get(uid, local.id)?.title != "Edited on second client") delay(250)
             }
             assertEquals("SYNCED", dao.get(uid, local.id)?.syncStatus)
-            Log.i("LiveSyncTest", "A second client's edit reached Room through the app listener.")
+            Log.i("LiveSyncTest", "A second client's edit reached Room after restarting the app listener with Retry.")
 
             val forbidden = otherFirestore.document(remote.path)
             assertDenied { forbidden.get(Source.SERVER).await() }
@@ -92,8 +93,39 @@ class AssignmentLiveSyncTest {
             assertEquals("Edited on second client", remote.get(Source.SERVER).await().getString("title"))
             Log.i("LiveSyncTest", "Another account could neither read nor change the assignment.")
 
+            if (android.os.Build.VERSION.SDK_INT >= 33) {
+                InstrumentationRegistry.getInstrumentation().uiAutomation.grantRuntimePermission(
+                    context.packageName, android.Manifest.permission.POST_NOTIFICATIONS)
+            }
+            val notificationTime = System.currentTimeMillis() - 1_000
+            app.repository.change(uid, local.id) { it.copy(reminderTime = notificationTime, reminderEnabled = true) }
+            val reminderTask = requireNotNull(dao.get(uid, local.id))
+            val notificationKey = "$uid/${local.id}"
+            val manager = context.getSystemService(android.app.NotificationManager::class.java)
+            context.sendBroadcast(android.content.Intent(context, edu.uph.learn.taskreminder.reminder.ReminderReceiver::class.java)
+                .setAction("edu.uph.learn.taskreminder.REMIND")
+                .setData(android.net.Uri.parse("taskreminder://reminder/$notificationKey"))
+                .putExtra("time", notificationTime))
+            val notification = withTimeout(30_000) {
+                var posted = manager.activeNotifications.firstOrNull { it.tag == notificationKey }
+                while (posted == null) {
+                    delay(100)
+                    posted = manager.activeNotifications.firstOrNull { it.tag == notificationKey }
+                }
+                posted.notification
+            }
+            assertTrue(notification.actions.any { it.title.toString() == "Open assignment" })
+            notification.actions.single { it.title.toString() == "Snooze 5 min" }.actionIntent.send()
+            withTimeout(30_000) { while (app.scheduler.snoozedTime(reminderTask) <= notificationTime) delay(100) }
+            val snoozedTime = app.scheduler.snoozedTime(reminderTask)
+            assertTrue(snoozedTime > System.currentTimeMillis())
+            app.scheduler.update(reminderTask)
+            assertEquals(snoozedTime, app.scheduler.snoozedTime(reminderTask))
+            Log.i("LiveSyncTest", "The real notification offered Open assignment and Snooze; Snooze persisted locally.")
+
             service.complete(local.id, true)
             awaitRemote(remote) { it.getBoolean("is_completed") == true }
+            assertEquals(0L, app.scheduler.snoozedTime(requireNotNull(dao.get(uid, local.id))))
             service.delete(local.id)
             awaitRemote(remote) { it.getBoolean("is_deleted") == true }
             assertTrue(app.repository.observeAssignmentByUser(uid).first().isEmpty())

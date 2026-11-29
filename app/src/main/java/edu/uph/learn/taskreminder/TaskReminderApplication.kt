@@ -36,20 +36,31 @@ class TaskReminderApplication : Application() {
                     }
                 }
                 AssignmentSyncWorker.enqueue(this, userId)
-                remoteListener = repository.collection(userId).addSnapshotListener(MetadataChanges.INCLUDE) { snapshot, error ->
-                    if (activeUser != userId) return@addSnapshotListener
-                    if (error != null) repository.reportSyncError("Cloud sync is unavailable. Your assignments are saved on this device.")
-                    else if (snapshot != null && !snapshot.metadata.isFromCache) scope.launch {
-                        try {
-                            for (document in snapshot.documents) {
-                                if (activeUser != userId) break
-                                repository.merge(AssignmentDocument.decode(document.id, userId, document.data!!))
-                            }
-                            repository.reportSyncError(null)
-                        } catch (e: CancellationException) { throw e
-                        } catch (e: Exception) { android.util.Log.e("AssignmentSync", "Unable to read cloud assignments", e); repository.reportSyncError("Some cloud assignments could not be loaded. Your local data is still available.") }
+                listenForAssignments(userId)
+            }
+        }
+    }
+
+    fun retrySync() {
+        val userId = FirebaseAuth.getInstance().currentUser?.uid ?: return
+        listenForAssignments(userId)
+        repository.retrySync(userId)
+    }
+
+    private fun listenForAssignments(userId: String) {
+        remoteListener?.remove()
+        remoteListener = repository.collection(userId).addSnapshotListener(MetadataChanges.INCLUDE) { snapshot, error ->
+            if (activeUser != userId) return@addSnapshotListener
+            if (error != null) repository.reportSyncError("Cloud sync is unavailable. Your assignments are saved on this device.")
+            else if (snapshot != null && !snapshot.metadata.isFromCache) scope.launch {
+                try {
+                    for (document in snapshot.documents) {
+                        if (activeUser != userId) break
+                        repository.merge(AssignmentDocument.decode(document.id, userId, document.data!!))
                     }
-                }
+                    repository.reportSyncError(null)
+                } catch (e: CancellationException) { throw e
+                } catch (e: Exception) { android.util.Log.e("AssignmentSync", "Unable to read cloud assignments", e); repository.reportSyncError("Some cloud assignments could not be loaded. Your local data is still available.") }
             }
         }
     }
