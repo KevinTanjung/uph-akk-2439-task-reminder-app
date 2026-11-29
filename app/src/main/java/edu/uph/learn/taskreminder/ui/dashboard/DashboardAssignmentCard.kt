@@ -146,21 +146,15 @@ fun DashboardAssignmentCard(
 
             Spacer(Modifier.width(8.dp))
 
-            Text(
-                text = statusStyle.label,
-                color = statusStyle.foreground,
-                fontSize = 12.sp,
-                fontFamily = interFamily,
-                modifier = Modifier
-                    .background(
-                        statusStyle.background,
-                        RoundedCornerShape(50)
-                    )
-                    .padding(
-                        horizontal = 14.dp,
-                        vertical = 9.dp
-                    )
-            )
+            AssignmentStatusBadge(status)
         }
     }
+}
+
+@Composable
+internal fun AssignmentStatusBadge(status: DashboardAssignmentStatus) {
+    val style = status.style()
+    Text(style.label, color = style.foreground, fontSize = 12.sp, fontFamily = interFamily,
+        modifier = Modifier.background(style.background, RoundedCornerShape(50))
+            .padding(horizontal = 14.dp, vertical = 9.dp))
 }

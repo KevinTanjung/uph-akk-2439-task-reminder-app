@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.ChevronLeft
@@ -58,7 +60,8 @@ fun InternalHeader(
     title: String,
     subtitle: String,
     onBackClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    action: @Composable () -> Unit = {}
 ) {
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -70,9 +73,7 @@ fun InternalHeader(
         ) {
             IconButton(
                 onClick = onBackClick,
-                modifier = Modifier
-                    .offset(x = (-8).dp)
-                    .size(40.dp)
+                modifier = Modifier.size(48.dp)
             ) {
                 Icon(
                     imageVector = Icons.Default.ChevronLeft,
@@ -87,11 +88,12 @@ fun InternalHeader(
                 fontWeight = FontWeight.Bold,
                 fontFamily = interFamily,
                 color = Ink,
-                modifier = Modifier.offset(x = (-8).dp)
+                modifier = Modifier.weight(1f)
             )
+            action()
         }
 
-        Text(
+        if (subtitle.isNotBlank()) Text(
             text = subtitle,
             fontSize = 12.sp,
             fontFamily = interFamily,

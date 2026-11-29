@@ -1,7 +1,6 @@
 package edu.uph.learn.taskreminder.ui.profile
 
 import android.Manifest
-import android.app.AlarmManager
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -9,6 +8,12 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import edu.uph.learn.taskreminder.ui.theme.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
@@ -55,16 +60,25 @@ fun ReminderOptions(enabled: Boolean, minutes: Long, onEnabledChange: (Boolean) 
         if (granted && allowed) { onEnabledChange(true); permissionError = false }
         else permissionError = true
     }
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text("Enable reminder", Modifier.weight(1f))
-        Switch(modifier = Modifier.semantics { contentDescription = "Enable assignment reminder" }, checked = enabled, onCheckedChange = { value ->
-            if (!value) onEnabledChange(false)
-            else if (app.scheduler.notificationsAllowed()) { onEnabledChange(true); permissionError = false }
-            else if (Build.VERSION.SDK_INT >= 33 && androidx.core.content.ContextCompat.checkSelfPermission(
-                    context, Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                permission.launch(Manifest.permission.POST_NOTIFICATIONS)
-            } else permissionError = true
-        })
+    Surface(shape = RoundedCornerShape(20.dp), color = Color.White,
+        border = BorderStroke(1.dp, AssignmentCardBorder)) {
+        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Enable Reminders", color = Ink, fontFamily = interFamily, fontWeight = FontWeight.SemiBold)
+                Text("Notify me before assignment deadlines", color = MutedText, fontFamily = interFamily)
+            }
+            Switch(modifier = Modifier.semantics { contentDescription = "Enable assignment reminder" }, checked = enabled,
+                colors = SwitchDefaults.colors(checkedTrackColor = PrimaryTeal),
+                onCheckedChange = { value ->
+                    if (!value) onEnabledChange(false)
+                    else if (app.scheduler.notificationsAllowed()) { onEnabledChange(true); permissionError = false }
+                    else if (Build.VERSION.SDK_INT >= 33 && androidx.core.content.ContextCompat.checkSelfPermission(
+                            context, Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                        permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else permissionError = true
+                })
+        }
     }
     if (permissionError || (enabled && !allowed)) {
         Text("Notifications are blocked. Allow assignment reminders in Android settings.", color = MaterialTheme.colorScheme.error)
@@ -73,13 +87,18 @@ fun ReminderOptions(enabled: Boolean, minutes: Long, onEnabledChange: (Boolean) 
         }) { Text("Open notification settings") }
     }
     if (enabled) {
-        Text("Remind me before the deadline")
+        Text("REMINDER TIME", color = MutedText, fontFamily = interFamily, fontWeight = FontWeight.SemiBold)
         ReminderPolicy.intervals.forEach { (value, label) ->
-            Row(Modifier.fillMaxWidth().selectable(selected = minutes == value, role = Role.RadioButton,
-                onClick = { onMinutesChange(value) }).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                RadioButton(selected = minutes == value, onClick = null)
-                Spacer(Modifier.width(12.dp))
-                Text("$label before")
+            Surface(shape = RoundedCornerShape(16.dp), color = Color.White,
+                border = BorderStroke(1.dp, if (minutes == value) PrimaryTeal else AssignmentCardBorder)) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                    .selectable(selected = minutes == value, role = Role.RadioButton,
+                        onClick = { onMinutesChange(value) }).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = minutes == value, onClick = null,
+                        colors = RadioButtonDefaults.colors(selectedColor = PrimaryTeal))
+                    Spacer(Modifier.width(12.dp))
+                    Text("$label before deadline", color = Ink, fontFamily = interFamily)
+                }
             }
         }
         if (!exact && Build.VERSION.SDK_INT >= 31) {
@@ -98,7 +117,7 @@ fun ReminderSettingsScreen(onBack: () -> Unit, onSaved: () -> Unit) {
     val prefs = remember(uid) { context.getSharedPreferences("reminder_defaults_$uid", android.content.Context.MODE_PRIVATE) }
     var enabled by rememberSaveable(uid) { mutableStateOf(prefs.getBoolean("enabled", false)) }
     var minutes by rememberSaveable(uid) { mutableLongStateOf(prefs.getLong("minutes", 1440)) }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(Modifier.fillMaxSize().background(WarmBackground).verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         InternalHeader("Reminder settings", "Choose defaults for new assignments. Existing reminders keep their settings.", onBack)
         ReminderOptions(enabled, minutes, { enabled = it }, { minutes = it })
         PrimaryButton("Save preferences", {
