@@ -3,6 +3,7 @@ package edu.uph.learn.taskreminder
 import android.app.Application
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.ListenerRegistration
+import com.google.firebase.firestore.MetadataChanges
 import edu.uph.learn.taskreminder.data.assignment.*
 import edu.uph.learn.taskreminder.reminder.ReminderScheduler
 import kotlinx.coroutines.*
@@ -35,7 +36,7 @@ class TaskReminderApplication : Application() {
                     }
                 }
                 AssignmentSyncWorker.enqueue(this, userId)
-                remoteListener = repository.collection(userId).addSnapshotListener { snapshot, error ->
+                remoteListener = repository.collection(userId).addSnapshotListener(MetadataChanges.INCLUDE) { snapshot, error ->
                     if (activeUser != userId) return@addSnapshotListener
                     if (error != null) repository.reportSyncError("Cloud sync is unavailable. Your assignments are saved on this device.")
                     else if (snapshot != null && !snapshot.metadata.isFromCache) scope.launch {
