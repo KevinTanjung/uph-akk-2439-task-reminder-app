@@ -64,6 +64,10 @@ def permission_tests():
  instrument('ReminderPermissionDialogTest','allowPreciseRemindersInSystemSettings')
 
 def scenario(name):
+ sh('dumpsys','deviceidle','unforce')
+ sh('dumpsys','battery','reset')
+ sh('input','keyevent','KEYCODE_WAKEUP');sh('input','keyevent','KEYCODE_MENU')
+ until(lambda:sh('dumpsys','deviceidle','get','deep')=='ACTIVE',10)
  sh('pm','grant',PKG,'android.permission.POST_NOTIFICATIONS')
  sh('appops','set',PKG,'SCHEDULE_EXACT_ALARM','allow')
  instrument('ReminderBackgroundScenarioTest','prepareReminder',scenario=name,delaySeconds=120 if name=='reboot' else 25)

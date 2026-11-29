@@ -17,6 +17,7 @@ import org.junit.Rule
 import org.junit.Test
 
 // Opt-in: the host runner resets permissions between these system-dialog tests.
+@DeviceScenario
 class ReminderPermissionDialogTest {
     @get:Rule val compose = createComposeRule()
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()

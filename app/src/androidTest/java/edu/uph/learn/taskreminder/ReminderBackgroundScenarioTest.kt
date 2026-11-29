@@ -14,6 +14,7 @@ import org.junit.Test
 import java.util.UUID
 
 // Host-driven phases allow the process and emulator to restart between scheduling and delivery.
+@DeviceScenario
 class ReminderBackgroundScenarioTest {
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
     private val fixture get() = context.getSharedPreferences("background_reminder_fixture", Context.MODE_PRIVATE)

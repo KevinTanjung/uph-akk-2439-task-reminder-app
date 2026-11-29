@@ -39,6 +39,8 @@ Reviewed on 30 November 2026 against `Proposal - Task Reminder App (Chapter I-II
 
 Local checks: `sh gradlew :app:testDebugUnitTest :app:assembleDebug :app:connectedDebugAndroidTest :app:lintDebug` with the configured Android SDK and JDK. The normal Android suite excludes the live test. Run `AssignmentLiveSyncTest` only with its explicit `liveSync=true` argument on a signed-out emulator; it creates temporary users in the real project and changes emulator connectivity.
 
+Additional opt-in emulator verification now covers real permission dialogs, process death, deep Doze and reboot recovery. See [the device testing record](reminder-device-testing.md) for the cold-start snooze fix, test commands and observed boot delay.
+
 ## Practical limits
 
 Physical devices, manufacturer battery restrictions and delivery through a real email inbox were not tested. Android can delay alarms when precise-alarm access is unavailable; the app explains the setting. Reminder defaults and snoozes are local to a device; assignments and their original reminder settings sync through Firestore. Recurring tasks and university-portal imports are outside the supplied requirements.
