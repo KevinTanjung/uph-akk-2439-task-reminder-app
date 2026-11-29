@@ -43,4 +43,21 @@ class ReminderPolicyTest {
         assertNull(ReminderPolicy.triggerTime(task.copy(reminderTime = null), 0, 1_000_000))
     }
 
+    @Test fun `snooze only an active reminder with five minutes left before its deadline`() {
+        assertEquals(1_400_000L, ReminderPolicy.snoozeTime(task, "alice", 1_100_000, 1_100_000))
+        assertNull(ReminderPolicy.snoozeTime(task, "bob", 1_100_000, 1_100_000))
+        assertNull(ReminderPolicy.snoozeTime(task, "alice", 1_000_000, 1_100_000))
+        assertNull(ReminderPolicy.snoozeTime(task, "alice", 1_100_000, 1_700_000))
+        assertNull(ReminderPolicy.snoozeTime(task.copy(isCompleted = true), "alice", 1_100_000, 1_100_000))
+    }
+
+    @Test fun `restore snooze once and cancel it for inactive or changed assignments`() {
+        assertEquals(1_800_000L, ReminderPolicy.triggerTime(task, 1_100_000, 1_500_000, 1_800_000))
+        assertEquals(1_901_000L, ReminderPolicy.triggerTime(task, 1_100_000, 1_900_000, 1_800_000))
+        assertNull(ReminderPolicy.triggerTime(task, 1_100_000, 1_900_000, 1_800_000, 1_800_000))
+        assertNull(ReminderPolicy.triggerTime(task, 1_100_000, 1_999_999, 1_800_000))
+        assertNull(ReminderPolicy.triggerTime(task.copy(isDeleted = true), 1_100_000, 1_500_000, 1_800_000))
+        assertNull(ReminderPolicy.triggerTime(task.copy(reminderEnabled = false), 1_100_000, 1_500_000, 1_800_000))
+    }
+
 }

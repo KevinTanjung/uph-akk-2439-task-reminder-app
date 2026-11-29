@@ -13,12 +13,25 @@ object ReminderPolicy {
         return time
     }
 
-    fun triggerTime(task: Assignment, deliveredTime: Long, now: Long = System.currentTimeMillis()): Long? {
+    fun triggerTime(task: Assignment, deliveredTime: Long, now: Long = System.currentTimeMillis(),
+        snoozedTime: Long = 0, deliveredSnooze: Long = 0): Long? {
         val time = task.reminderTime ?: return null
         if (task.isDeleted || task.isCompleted || !task.reminderEnabled || task.dueDate <= now ||
-            time <= 0 || time >= task.dueDate || deliveredTime == time) return null
-        return maxOf(time, now + 1_000)
+            time <= 0 || time >= task.dueDate) return null
+        val next = if (snoozedTime > 0) {
+            if (deliveredSnooze == snoozedTime || snoozedTime >= task.dueDate) return null
+            snoozedTime
+        } else {
+            if (deliveredTime == time) return null
+            time
+        }
+        return maxOf(next, now + 1_000).takeIf { it < task.dueDate }
     }
+
+    fun snoozeTime(task: Assignment, userId: String?, scheduledTime: Long, now: Long): Long? =
+        (now + 5 * 60_000).takeIf {
+            shouldNotify(task, userId, scheduledTime, now) && it < task.dueDate
+        }
 
     fun shouldNotify(task: Assignment, userId: String?, scheduledTime: Long, now: Long): Boolean =
         task.userId == userId && !task.isDeleted && !task.isCompleted && task.reminderEnabled &&

@@ -34,11 +34,20 @@ class ReminderReceiver : BroadcastReceiver() {
                     val time = intent.getLongExtra("time", 0)
                     if (!ReminderPolicy.shouldNotify(task, FirebaseAuth.getInstance().currentUser?.uid, time, System.currentTimeMillis())) return@withTransaction
                     val scheduler = ReminderScheduler(context)
+                    val deliveryTime = intent.getLongExtra("delivery_time", time)
+                    if (intent.action == ReminderScheduler.ACTION_SNOOZE) {
+                        if (intent.getLongExtra("revision", 0) == task.updatedAt) scheduler.snooze(task, time, deliveryTime)
+                        return@withTransaction
+                    }
                     if (!scheduler.notificationsAllowed()) return@withTransaction
                     if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return@withTransaction
                     val prefs = context.getSharedPreferences("delivered_reminders", Context.MODE_PRIVATE)
                     val key = "$userId/$id"
-                    if (prefs.getLong(key, 0) == time) return@withTransaction
+                    val snoozed = deliveryTime != time
+                    val deliveryKey = if (snoozed) "snooze:$key" else key
+                    if (snoozed && (scheduler.snoozedTime(task) != deliveryTime || System.currentTimeMillis() < deliveryTime)) return@withTransaction
+                    if (!snoozed && scheduler.snoozedTime(task) != 0L) return@withTransaction
+                    if (prefs.getLong(deliveryKey, 0) == deliveryTime) return@withTransaction
                     val open = Intent(context, MainActivity::class.java)
                         .setAction(Intent.ACTION_VIEW)
                         .setData(android.net.Uri.parse("taskreminder://assignment/$id"))
@@ -46,18 +55,28 @@ class ReminderReceiver : BroadcastReceiver() {
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
                     val content = PendingIntent.getActivity(context, 0, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
                     val due = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(task.dueDate))
-                    val notification = NotificationCompat.Builder(context, ReminderScheduler.CHANNEL)
+                    val builder = NotificationCompat.Builder(context, ReminderScheduler.CHANNEL)
                         .setSmallIcon(R.drawable.ic_reminder)
                         .setContentTitle(task.title)
                         .setContentText("${task.course} · Due $due")
                         .setStyle(NotificationCompat.BigTextStyle().bigText("${task.course} · Due $due"))
                         .setContentIntent(content).setAutoCancel(true)
+                        .addAction(R.drawable.ic_reminder, "Open assignment", content)
                         .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-                        .setPriority(NotificationCompat.PRIORITY_HIGH).build()
+                        .setPriority(NotificationCompat.PRIORITY_HIGH)
+                    if (ReminderPolicy.snoozeTime(task, userId, time, System.currentTimeMillis()) != null) {
+                        val snooze = Intent(context, ReminderReceiver::class.java)
+                            .setAction(ReminderScheduler.ACTION_SNOOZE).setData(uri)
+                            .putExtra("time", time).putExtra("delivery_time", deliveryTime).putExtra("revision", task.updatedAt)
+                        val action = PendingIntent.getBroadcast(context, 0, snooze,
+                            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+                        builder.addAction(R.drawable.ic_reminder, "Snooze 5 min", action)
+                    }
+                    val notification = builder.build()
                     withContext(Dispatchers.Main.immediate) {
-                        if (FirebaseAuth.getInstance().currentUser?.uid != userId || prefs.getLong(key, 0) == time) return@withContext
+                        if (FirebaseAuth.getInstance().currentUser?.uid != userId || prefs.getLong(deliveryKey, 0) == deliveryTime) return@withContext
                         NotificationManagerCompat.from(context).notify(key, 0, notification)
-                        prefs.edit().putLong(key, time).apply()
+                        prefs.edit().putLong(deliveryKey, deliveryTime).apply()
                     }
                 }
             } catch (e: Exception) {
