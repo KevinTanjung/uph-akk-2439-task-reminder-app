@@ -24,5 +24,7 @@ data class Assignment(
     @ColumnInfo(name = "updated_at")
     val updatedAt: Long,
     @ColumnInfo(name = "sync_status")
-    val syncStatus: String = "PENDING"
+    val syncStatus: String = "PENDING",
+    @ColumnInfo(name = "is_deleted", defaultValue = "0")
+    val isDeleted: Boolean = false
 )
