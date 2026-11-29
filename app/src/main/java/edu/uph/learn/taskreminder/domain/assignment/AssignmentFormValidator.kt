@@ -22,7 +22,7 @@ object AssignmentValidator {
         if (course.trim().length > 120) errors[AssignmentField.COURSE] = "Use 120 characters or fewer."
         if (description.trim().length > 5000) errors[AssignmentField.DESCRIPTION] = "Use 5000 characters or fewer."
 
-        if (dueDate <= System.currentTimeMillis()) {
+        if (dueDate <= System.currentTimeMillis() || dueDate > 253402300799999L) {
             errors[AssignmentField.DUE_DATE] = "Due date and time must be in the future."
         }
 

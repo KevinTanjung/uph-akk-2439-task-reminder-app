@@ -37,4 +37,26 @@ class AssignmentDatabaseTest {
             assertNull(dao.get("bob", "id"))
         } finally { database.close(); context.deleteDatabase(name) }
     }
+    @Test fun cloudMergePreservesPendingEditsAndPropagatesDeletions() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val database = Room.inMemoryDatabaseBuilder(context, AssignmentDatabase::class.java).build()
+        try {
+            val dao = database.assignmentDao()
+            val repository = AssignmentRepository(database,
+                edu.uph.learn.taskreminder.reminder.ReminderScheduler(context), {})
+            val local = Assignment("merge-id", "alice", "Local", "Mobile", dueDate = 2000, updatedAt = 100)
+            dao.insert(local)
+            repository.merge(local.copy(title = "Old remote", updatedAt = 90, syncStatus = "SYNCED"))
+            assertEquals(local, dao.get("alice", local.id))
+            repository.merge(local.copy(title = "New remote", updatedAt = 110, syncStatus = "SYNCED"))
+            assertEquals("New remote", dao.get("alice", local.id)?.title)
+            assertEquals("SYNCED", dao.get("alice", local.id)?.syncStatus)
+            dao.upsert(local.copy(updatedAt = 120))
+            repository.merge(local.copy(isDeleted = true, updatedAt = 110, syncStatus = "SYNCED"))
+            assertTrue(requireNotNull(dao.get("alice", local.id)).isDeleted)
+            repository.merge(local.copy(updatedAt = 130, syncStatus = "SYNCED"))
+            assertTrue(requireNotNull(dao.get("alice", local.id)).isDeleted)
+        } finally { database.close() }
+    }
+
 }

@@ -37,7 +37,7 @@ class TaskReminderApplication : Application() {
                 AssignmentSyncWorker.enqueue(this, userId)
                 remoteListener = repository.collection(userId).addSnapshotListener { snapshot, error ->
                     if (activeUser != userId) return@addSnapshotListener
-                    if (error != null) repository.reportSyncError("Cloud sync unavailable: ${error.message}")
+                    if (error != null) repository.reportSyncError("Cloud sync is unavailable. Your assignments are saved on this device.")
                     else if (snapshot != null && !snapshot.metadata.isFromCache) scope.launch {
                         try {
                             for (document in snapshot.documents) {
@@ -46,7 +46,7 @@ class TaskReminderApplication : Application() {
                             }
                             repository.reportSyncError(null)
                         } catch (e: CancellationException) { throw e
-                        } catch (e: Exception) { repository.reportSyncError("Unable to read cloud assignments: ${e.message}") }
+                        } catch (e: Exception) { android.util.Log.e("AssignmentSync", "Unable to read cloud assignments", e); repository.reportSyncError("Some cloud assignments could not be loaded. Your local data is still available.") }
                     }
                 }
             }

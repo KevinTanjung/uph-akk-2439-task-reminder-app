@@ -21,4 +21,13 @@ class AssignmentDocumentTest {
             AssignmentDocument.decode("id", "alice", AssignmentDocument.encode(task) + ("reminder_time" to 3_000_000L))
         }
     }
+    @Test fun `reject malformed disabled reminder values and oversized cloud text`() {
+        assertThrows(IllegalArgumentException::class.java) {
+            AssignmentDocument.decode("id", "alice", AssignmentDocument.encode(task.copy(reminderEnabled = false)) + ("reminder_time" to "invalid"))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            AssignmentDocument.decode("id", "alice", AssignmentDocument.encode(task.copy(title = "t".repeat(201))))
+        }
+    }
+
 }

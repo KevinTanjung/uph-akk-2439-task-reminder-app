@@ -13,15 +13,18 @@ object AssignmentDocument {
         require(data["user_id"] == userId) { "Invalid assignment owner." }
         val title = data["title"] as? String ?: error("Missing title.")
         val course = data["course"] as? String ?: error("Missing course.")
+        val description = data["description"] as? String ?: error("Invalid description.")
         val dueDate = data["due_date"] as? Long ?: error("Invalid due date.")
         val updatedAt = data["updated_at"] as? Long ?: error("Invalid update time.")
         val enabled = data["reminder_enabled"] as? Boolean ?: error("Invalid reminder setting.")
         val reminderTime = data["reminder_time"] as? Long
         require(title.isNotBlank() && title.length <= 200 && course.isNotBlank() && course.length <= 120 &&
-            (data["description"] as? String)?.length in 0..5000 && dueDate in 1..253402300799999L && updatedAt in 1..253402300799999L)
+            description.length <= 5000 && dueDate in 1..253402300799999L && updatedAt in 1..253402300799999L)
+        require(data["reminder_time"] == null || data["reminder_time"] is Long)
+        require(reminderTime == null || (reminderTime > 0 && reminderTime < dueDate))
         require(!enabled || (reminderTime != null && reminderTime > 0 && reminderTime < dueDate))
         return Assignment(id, userId, title, course,
-            data["description"] as? String ?: error("Invalid description."), dueDate,
+            description, dueDate,
             data["is_completed"] as? Boolean ?: error("Invalid completion status."),
             reminderTime, enabled, updatedAt, "SYNCED",
             data["is_deleted"] as? Boolean ?: error("Invalid deletion status."))

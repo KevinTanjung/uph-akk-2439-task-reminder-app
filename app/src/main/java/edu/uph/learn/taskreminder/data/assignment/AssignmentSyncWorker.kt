@@ -18,7 +18,10 @@ class AssignmentSyncWorker(context: Context, params: WorkerParameters) : Corouti
         } catch (e: CancellationException) { throw e
         } catch (e: Exception) {
             if (FirebaseAuth.getInstance().currentUser?.uid != userId) return Result.success()
-            repository.reportSyncError("Saved on this device. Cloud sync failed: ${e.message ?: "Check your connection."}")
+            android.util.Log.e("AssignmentSync", "Cloud sync failed", e)
+            repository.reportSyncError(if (e is FirebaseFirestoreException && e.code == FirebaseFirestoreException.Code.PERMISSION_DENIED)
+                "Cloud access was denied. Your changes are saved on this device."
+                else "Cloud sync is unavailable. Your changes are saved on this device. Check your connection and retry.")
             if (e is FirebaseFirestoreException && e.code in setOf(FirebaseFirestoreException.Code.PERMISSION_DENIED,
                     FirebaseFirestoreException.Code.UNAUTHENTICATED, FirebaseFirestoreException.Code.INVALID_ARGUMENT)) Result.failure()
             else Result.retry()
