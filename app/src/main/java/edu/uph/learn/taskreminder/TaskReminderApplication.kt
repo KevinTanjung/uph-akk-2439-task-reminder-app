@@ -24,10 +24,11 @@ class TaskReminderApplication : Application() {
         FirebaseAuth.getInstance().addAuthStateListener { auth ->
             val userId = auth.currentUser?.uid
             if (userId == activeUser && observation != null) return@addAuthStateListener
+            // A cold start with the same saved login must preserve alarms and snoozes.
+            if (activeUser != null || userId == null) scheduler.cancelAll()
             activeUser = userId
             observation?.cancel()
             remoteListener?.remove()
-            scheduler.cancelAll()
             repository.reportSyncError(null)
             if (userId != null) {
                 observation = scope.launch {
