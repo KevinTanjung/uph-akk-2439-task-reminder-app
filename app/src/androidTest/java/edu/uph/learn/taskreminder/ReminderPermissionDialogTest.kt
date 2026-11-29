@@ -87,7 +87,7 @@ class ReminderPermissionDialogTest {
         val alarms = instrumentation.targetContext.getSystemService(AlarmManager::class.java)
         assertFalse(alarms.canScheduleExactAlarms())
         compose.onNodeWithText("Allow precise reminders").performClick()
-        systemClick { it.className?.toString() == "android.widget.Switch" || it.viewIdResourceName == "android:id/switch_widget" }
+        systemClick { it.text?.toString() == "Allow setting alarms and reminders" }
         val end = SystemClock.uptimeMillis() + 10_000
         while (!alarms.canScheduleExactAlarms() && SystemClock.uptimeMillis() < end) SystemClock.sleep(100)
         assertTrue(alarms.canScheduleExactAlarms())
