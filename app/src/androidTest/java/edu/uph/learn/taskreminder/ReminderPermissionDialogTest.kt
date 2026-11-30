@@ -1,7 +1,9 @@
 package edu.uph.learn.taskreminder
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.AlarmManager
+import android.os.Build
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.compose.foundation.layout.Column
@@ -28,12 +30,12 @@ class ReminderPermissionDialogTest {
 
     private fun showOptions(initiallyEnabled: Boolean = false) {
         assumeTrue(InstrumentationRegistry.getArguments().getString("deviceScenarios") == "true")
-        check(android.os.Build.HARDWARE in listOf("ranchu", "goldfish"))
+        check(Build.HARDWARE in listOf("ranchu", "goldfish"))
         ui.serviceInfo =
             ui.serviceInfo.apply {
                 flags =
                     flags or
-                        android.accessibilityservice.AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
+                        AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
             }
         compose.setContent {
             var enabled by remember { mutableStateOf(initiallyEnabled) }

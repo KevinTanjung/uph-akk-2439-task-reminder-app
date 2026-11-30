@@ -4,11 +4,12 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
 import edu.uph.learn.taskreminder.data.assignment.*
+import edu.uph.learn.taskreminder.reminder.ReminderScheduler
+import java.util.UUID
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
-import java.util.UUID
 
 class AssignmentDatabaseTest {
     @Test fun migrationPreservesExistingAssignmentsAndHidesDeletedRecords() = runBlocking {
@@ -43,7 +44,7 @@ class AssignmentDatabaseTest {
         try {
             val dao = database.assignmentDao()
             val repository = AssignmentRepository(database,
-                edu.uph.learn.taskreminder.reminder.ReminderScheduler(context), {})
+                ReminderScheduler(context), {})
             val local = Assignment("merge-id", "alice", "Local", "Mobile", dueDate = 2000, updatedAt = 100)
             dao.insert(local)
             repository.merge(local.copy(title = "Old remote", updatedAt = 90, syncStatus = "SYNCED"))

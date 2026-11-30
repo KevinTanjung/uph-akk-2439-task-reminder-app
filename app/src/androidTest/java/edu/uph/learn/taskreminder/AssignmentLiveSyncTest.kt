@@ -1,6 +1,11 @@
 package edu.uph.learn.taskreminder
 
+import android.Manifest
+import android.app.NotificationManager
+import android.content.Intent
 import android.net.ConnectivityManager
+import android.net.Uri
+import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.util.Log
 import androidx.test.platform.app.InstrumentationRegistry
@@ -14,20 +19,21 @@ import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.Source
 import edu.uph.learn.taskreminder.data.assignment.AssignmentDatabase
 import edu.uph.learn.taskreminder.data.assignment.AssignmentService
+import edu.uph.learn.taskreminder.reminder.ReminderReceiver
+import java.util.UUID
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.tasks.await
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.Test
-import java.util.UUID
 
 class AssignmentLiveSyncTest {
     // Opt in explicitly: this test creates two temporary accounts in the real project.
     @Test fun offlineChangesSyncBothWaysAndRemainPrivate(): Unit = runBlocking {
         assumeTrue(InstrumentationRegistry.getArguments().getString("liveSync") == "true")
         assertTrue("This test changes connectivity; run it only on an emulator.",
-            android.os.Build.HARDWARE == "ranchu" || android.os.Build.HARDWARE == "goldfish")
+            Build.HARDWARE == "ranchu" || Build.HARDWARE == "goldfish")
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val app = context.applicationContext as TaskReminderApplication
         val firebaseApp = FirebaseApp.getInstance()
@@ -93,18 +99,18 @@ class AssignmentLiveSyncTest {
             assertEquals("Edited on second client", remote.get(Source.SERVER).await().getString("title"))
             Log.i("LiveSyncTest", "Another account could neither read nor change the assignment.")
 
-            if (android.os.Build.VERSION.SDK_INT >= 33) {
+            if (Build.VERSION.SDK_INT >= 33) {
                 InstrumentationRegistry.getInstrumentation().uiAutomation.grantRuntimePermission(
-                    context.packageName, android.Manifest.permission.POST_NOTIFICATIONS)
+                    context.packageName, Manifest.permission.POST_NOTIFICATIONS)
             }
             val notificationTime = System.currentTimeMillis() - 1_000
             app.repository.change(uid, local.id) { it.copy(reminderTime = notificationTime, reminderEnabled = true) }
             val reminderTask = requireNotNull(dao.get(uid, local.id))
             val notificationKey = "$uid/${local.id}"
-            val manager = context.getSystemService(android.app.NotificationManager::class.java)
-            context.sendBroadcast(android.content.Intent(context, edu.uph.learn.taskreminder.reminder.ReminderReceiver::class.java)
+            val manager = context.getSystemService(NotificationManager::class.java)
+            context.sendBroadcast(Intent(context, ReminderReceiver::class.java)
                 .setAction("edu.uph.learn.taskreminder.REMIND")
-                .setData(android.net.Uri.parse("taskreminder://reminder/$notificationKey"))
+                .setData(Uri.parse("taskreminder://reminder/$notificationKey"))
                 .putExtra("time", notificationTime))
             val notification = withTimeout(30_000) {
                 var posted = manager.activeNotifications.firstOrNull { it.tag == notificationKey }

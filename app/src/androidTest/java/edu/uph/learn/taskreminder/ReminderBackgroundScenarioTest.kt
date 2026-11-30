@@ -1,9 +1,12 @@
 package edu.uph.learn.taskreminder
 
 import android.content.Context
+import android.content.Intent
+import android.os.Build
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseAuthInvalidUserException
 import edu.uph.learn.taskreminder.data.assignment.Assignment
 import edu.uph.learn.taskreminder.data.assignment.AssignmentDatabase
 import java.util.UUID
@@ -24,7 +27,7 @@ class ReminderBackgroundScenarioTest {
 
     private fun guard() {
         assumeTrue(InstrumentationRegistry.getArguments().getString("deviceScenarios") == "true")
-        check(android.os.Build.HARDWARE in listOf("ranchu", "goldfish"))
+        check(Build.HARDWARE in listOf("ranchu", "goldfish"))
         assertEquals("taskreminder-4755e", FirebaseApp.getInstance().options.projectId)
     }
 
@@ -111,9 +114,8 @@ class ReminderBackgroundScenarioTest {
         )
         withContext(Dispatchers.Main) {
             context.startActivity(
-                android.content
-                    .Intent(context, MainActivity::class.java)
-                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                Intent(context, MainActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             )
         }
         delay(2_000)
@@ -135,7 +137,7 @@ class ReminderBackgroundScenarioTest {
                     assertTrue(stale.email.orEmpty().startsWith("background-test-"))
                     try {
                         stale.delete().await()
-                    } catch (e: com.google.firebase.auth.FirebaseAuthInvalidUserException) {
+                    } catch (e: FirebaseAuthInvalidUserException) {
                         check(
                             e.errorCode == "ERROR_USER_NOT_FOUND" ||
                                 e.errorCode == "ERROR_USER_TOKEN_EXPIRED"
