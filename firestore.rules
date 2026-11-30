@@ -1,6 +1,7 @@
 // Private assignments live at users/{Firebase UID}/assignments/{assignment ID}.
 // Times are epoch milliseconds to match Room. Deletion records remain for offline sync.
 rules_version = '2';
+
 service cloud.firestore {
   match /databases/{database}/documents {
     match /users/{userId}/assignments/{assignmentId} {
@@ -23,11 +24,15 @@ service cloud.firestore {
           && (d.reminder_time == null || (d.reminder_time is int && d.reminder_time > 0 && d.reminder_time < d.due_date))
           && (!d.reminder_enabled || d.reminder_time is int);
       }
+
       allow read: if owner();
+
       allow create: if owner() && validAssignment();
+
       allow update: if owner() && validAssignment()
         && request.resource.data.updated_at >= resource.data.updated_at
         && (!resource.data.is_deleted || request.resource.data.is_deleted);
+
       // Keep deletion records so offline devices cannot restore deleted assignments.
       allow delete: if false;
     }
