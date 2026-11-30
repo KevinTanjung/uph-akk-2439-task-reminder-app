@@ -19,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -41,13 +42,14 @@ import edu.uph.learn.taskreminder.ui.theme.MutedText
 import edu.uph.learn.taskreminder.ui.theme.PrimaryTeal
 import edu.uph.learn.taskreminder.ui.theme.SoftMint
 import edu.uph.learn.taskreminder.ui.theme.interFamily
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 @Composable
 fun ResetPasswordScreen(
     onBackToLogin: () -> Unit
 ) {
-    var email by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    var email by rememberSaveable { mutableStateOf("") }
 
     var fieldErrors by remember { mutableStateOf(mapOf<AuthField, String>()) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -143,7 +145,7 @@ fun ResetPasswordScreen(
                         AuthService.sendPasswordResetEmail(email)
                         successMessage = "If an account exists for this email, password-reset " +
                                 "instructions may be sent. Check your inbox and spam folder."
-                    } catch (e: kotlinx.coroutines.CancellationException) {
+                    } catch (e: CancellationException) {
                         throw e
                     } catch (e: FirebaseNetworkException) {
                         errorMessage = "Network error. Please try again."

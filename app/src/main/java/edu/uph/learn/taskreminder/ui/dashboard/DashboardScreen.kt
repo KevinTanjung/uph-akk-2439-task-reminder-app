@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,6 +25,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,10 +35,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import edu.uph.learn.taskreminder.TaskReminderApplication
+import edu.uph.learn.taskreminder.ui.component.currentTimeMillis
 import edu.uph.learn.taskreminder.ui.theme.CoralAccent
 import edu.uph.learn.taskreminder.ui.theme.Danger
 import edu.uph.learn.taskreminder.ui.theme.Ink
@@ -44,9 +50,12 @@ import edu.uph.learn.taskreminder.ui.theme.MutedText
 import edu.uph.learn.taskreminder.ui.theme.PrimaryTeal
 import edu.uph.learn.taskreminder.ui.theme.SoftMint
 import edu.uph.learn.taskreminder.ui.theme.WarmBackground
-import edu.uph.learn.taskreminder.ui.component.currentTimeMillis
+import java.text.SimpleDateFormat
 import java.time.Instant
+import java.time.LocalTime
 import java.time.ZoneId
+import java.util.Date
+import java.util.Locale
 
 private enum class AssignmentFilter {
     TODAY,
@@ -61,7 +70,7 @@ fun DashboardScreen(
     onAssignmentClick: (String) -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as edu.uph.learn.taskreminder.TaskReminderApplication
+    val app = LocalContext.current.applicationContext as TaskReminderApplication
     val syncError by app.repository.syncError.collectAsStateWithLifecycle()
     DashboardContent(uiState, syncError, onProfileClick, onAssignmentClick) {
         app.retrySync()
@@ -95,7 +104,7 @@ internal fun DashboardContent(
             .fillMaxSize()
             .background(WarmBackground)
             .padding(horizontal = 24.dp),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp)
+        contentPadding = PaddingValues(bottom = 24.dp)
     ) {
         item {
         Spacer(Modifier.height(24.dp))
@@ -186,7 +195,7 @@ internal fun DashboardContent(
                         .height(5.dp),
                     color = CoralAccent,
                     trackColor = Color(0xFF6B9694),
-                    strokeCap = androidx.compose.ui.graphics.StrokeCap.Round
+                    strokeCap = StrokeCap.Round
                 )
             }
         }
@@ -195,7 +204,7 @@ internal fun DashboardContent(
 
         syncError?.let { message ->
             Text(message, color = Danger)
-            androidx.compose.material3.TextButton(onClick = onRetrySync) { Text("Retry cloud sync") }
+            TextButton(onClick = onRetrySync) { Text("Retry cloud sync") }
         }
         if (assignments.any { it.syncStatus == "PENDING" }) Text("Changes saved on this device. Waiting for cloud sync.", color = MutedText)
 
@@ -212,7 +221,7 @@ internal fun DashboardContent(
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text("Coming up", fontSize = 18.sp, fontWeight = FontWeight.Bold,
                         color = Ink, modifier = Modifier.weight(1f))
-                    androidx.compose.material3.TextButton(onClick = { selectedFilter = AssignmentFilter.ALL_TASKS }) {
+                    TextButton(onClick = { selectedFilter = AssignmentFilter.ALL_TASKS }) {
                         Text("See all", color = PrimaryTeal)
                     }
                 }
@@ -294,10 +303,10 @@ internal fun DashboardContent(
                 DashboardAssignmentCard(
                     title = assignment.title,
                     course = assignment.course,
-                    dueLabel = java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.getDefault())
-                        .format(java.util.Date(assignment.dueDate)),
-                    dueTimeLabel = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
-                        .format(java.util.Date(assignment.dueDate)),
+                    dueLabel = SimpleDateFormat("dd MMM yyyy", Locale.getDefault())
+                        .format(Date(assignment.dueDate)),
+                    dueTimeLabel = SimpleDateFormat("HH:mm", Locale.getDefault())
+                        .format(Date(assignment.dueDate)),
                     status = assignment.deadlineStatus(clock, zone),
                     onClick = { onAssignmentClick(assignment.id) }
                 )
@@ -338,7 +347,7 @@ private fun FilterPill(
 }
 
 private fun greetingForCurrentTime(): String {
-    return when (java.time.LocalTime.now().hour) {
+    return when (LocalTime.now().hour) {
         in 5..11 -> "Good morning"
         in 12..16 -> "Good afternoon"
         else -> "Good evening"

@@ -1,7 +1,9 @@
 package edu.uph.learn.taskreminder.ui.profile
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -26,6 +28,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -108,10 +111,10 @@ fun ReminderOptions(
                         permissionError = false
                     } else if (
                         Build.VERSION.SDK_INT >= 33 &&
-                            androidx.core.content.ContextCompat.checkSelfPermission(
+                            ContextCompat.checkSelfPermission(
                                 context,
                                 Manifest.permission.POST_NOTIFICATIONS,
-                            ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                            ) != PackageManager.PERMISSION_GRANTED
                     ) {
                         permission.launch(Manifest.permission.POST_NOTIFICATIONS)
                     } else {
@@ -207,7 +210,7 @@ fun ReminderSettingsScreen(onBack: () -> Unit, onSaved: () -> Unit) {
         remember(uid) {
             context.getSharedPreferences(
                 "reminder_defaults_$uid",
-                android.content.Context.MODE_PRIVATE,
+                Context.MODE_PRIVATE,
             )
         }
     var enabled by rememberSaveable(uid) { mutableStateOf(prefs.getBoolean("enabled", false)) }

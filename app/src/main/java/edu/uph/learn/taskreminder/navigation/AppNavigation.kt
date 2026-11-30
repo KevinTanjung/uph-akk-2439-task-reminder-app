@@ -1,17 +1,20 @@
 package edu.uph.learn.taskreminder.navigation
 
+import android.net.Uri
 import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.runtime.collectAsState
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -26,26 +29,29 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import edu.uph.learn.taskreminder.TaskReminderApplication
 import edu.uph.learn.taskreminder.data.assignment.AssignmentService
 import edu.uph.learn.taskreminder.data.auth.AuthService
 import edu.uph.learn.taskreminder.ui.auth.EditPasswordScreen
 import edu.uph.learn.taskreminder.ui.auth.LoginScreen
 import edu.uph.learn.taskreminder.ui.auth.RegisterScreen
 import edu.uph.learn.taskreminder.ui.auth.ResetPasswordScreen
+import edu.uph.learn.taskreminder.ui.calendar.CalendarScreen
 import edu.uph.learn.taskreminder.ui.component.Snackbar
 import edu.uph.learn.taskreminder.ui.component.SnackbarType
 import edu.uph.learn.taskreminder.ui.component.TaskBottomBar
+import edu.uph.learn.taskreminder.ui.dashboard.AssignmentDetailScreen
 import edu.uph.learn.taskreminder.ui.dashboard.CreateAssignmentScreen
 import edu.uph.learn.taskreminder.ui.dashboard.DashboardScreen
 import edu.uph.learn.taskreminder.ui.dashboard.DashboardViewModel
 import edu.uph.learn.taskreminder.ui.dashboard.DashboardViewModelFactory
-import edu.uph.learn.taskreminder.ui.calendar.CalendarScreen
 import edu.uph.learn.taskreminder.ui.profile.ProfileScreen
+import edu.uph.learn.taskreminder.ui.profile.ReminderSettingsScreen
 import edu.uph.learn.taskreminder.ui.splash.SplashScreen
 import edu.uph.learn.taskreminder.ui.theme.WarmBackground
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.time.Duration.Companion.seconds
 
 object Routes {
     const val SPLASH = "splash"
@@ -73,7 +79,7 @@ private val protectedRoutes = mainRoutes + setOf(
 
 @Composable
 fun AppNavigation(notificationTask: Pair<String, String>? = null, onNotificationHandled: () -> Unit = {}) {
-    val app = LocalContext.current.applicationContext as edu.uph.learn.taskreminder.TaskReminderApplication
+    val app = LocalContext.current.applicationContext as TaskReminderApplication
     val service = remember(app) { AssignmentService(app.repository) }
     var currentUserId by remember { mutableStateOf<String?>(null) }
     val navController = rememberNavController()
@@ -146,7 +152,7 @@ fun AppNavigation(notificationTask: Pair<String, String>? = null, onNotification
 
     LaunchedEffect(notificationTask, isAuthenticated, currentRoute) {
         if (notificationTask != null && isAuthenticated && currentRoute in protectedRoutes) {
-            if (notificationTask.first == currentUserId) navController.navigate("view_assignment/${android.net.Uri.encode(notificationTask.second)}") { launchSingleTop = true }
+            if (notificationTask.first == currentUserId) navController.navigate("view_assignment/${Uri.encode(notificationTask.second)}") { launchSingleTop = true }
             onNotificationHandled()
         }
     }
@@ -278,7 +284,7 @@ fun AppNavigation(notificationTask: Pair<String, String>? = null, onNotification
                 )
             }
             composable(Routes.EDIT_SCHEDULE) {
-                edu.uph.learn.taskreminder.ui.profile.ReminderSettingsScreen(
+                ReminderSettingsScreen(
                     onBack = { navController.popBackStack() },
                     onSaved = { navController.popBackStack() }
                 )
@@ -318,15 +324,15 @@ private fun AssignmentDestination(id: String?, service: AssignmentService, editi
     val tasks by flow.collectAsState(initial = null)
     val task = tasks?.find { it.id == id }
     if (tasks == null) {
-        androidx.compose.material3.CircularProgressIndicator()
+        CircularProgressIndicator()
     } else if (task == null) {
         Column(Modifier.padding(24.dp)) {
             Text("Assignment not found. It may have been deleted or may still be syncing.")
-            androidx.compose.material3.TextButton(onClick = onBack) { Text("Back") }
+            TextButton(onClick = onBack) { Text("Back") }
         }
     } else if (editing) {
         CreateAssignmentScreen(onBack = onBack, onCreated = onBack, assignment = task)
     } else {
-        edu.uph.learn.taskreminder.ui.dashboard.AssignmentDetailScreen(task, service, onBack, { onEdit(task.id) })
+        AssignmentDetailScreen(task, service, onBack, { onEdit(task.id) })
     }
 }

@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.google.firebase.FirebaseNetworkException
 import com.google.firebase.auth.FirebaseAuthException
 import edu.uph.learn.taskreminder.data.auth.AuthService
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -38,7 +39,7 @@ class EditPasswordViewModel : ViewModel() {
                     newPassword = newPassword
                 )
                 _events.send(EditPasswordUiEvent.PasswordUpdated)
-            } catch (e: kotlinx.coroutines.CancellationException) {
+            } catch (e: CancellationException) {
                 throw e
             } catch (e: FirebaseNetworkException) {
                 Log.e("EditPasswordScreen", "FirebaseNetworkException on edit password: ${e.message}", e)

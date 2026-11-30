@@ -16,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -27,8 +28,8 @@ import com.google.firebase.auth.FirebaseAuthException
 import edu.uph.learn.taskreminder.data.auth.AuthService
 import edu.uph.learn.taskreminder.domain.auth.AuthField
 import edu.uph.learn.taskreminder.domain.auth.AuthFormValidator
-import edu.uph.learn.taskreminder.ui.component.FormField
 import edu.uph.learn.taskreminder.ui.component.ExternalHeader
+import edu.uph.learn.taskreminder.ui.component.FormField
 import edu.uph.learn.taskreminder.ui.component.PasswordField
 import edu.uph.learn.taskreminder.ui.component.PrimaryButton
 import edu.uph.learn.taskreminder.ui.component.SubtextButton
@@ -37,6 +38,7 @@ import edu.uph.learn.taskreminder.ui.theme.Danger
 import edu.uph.learn.taskreminder.ui.theme.Ink
 import edu.uph.learn.taskreminder.ui.theme.MutedText
 import edu.uph.learn.taskreminder.ui.theme.interFamily
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 @Composable
@@ -44,7 +46,7 @@ fun RegisterScreen(
     onRegisterSuccess: () -> Unit,
     onBackToLogin: () -> Unit
 ) {
-    var email by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    var email by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var passwordConfirmation by remember { mutableStateOf("") }
 
@@ -156,7 +158,7 @@ fun RegisterScreen(
                         val user = AuthService.register(email, password)
                         Log.d("RegisterScreen", "User registered: ${user.uid}")
                         onRegisterSuccess()
-                    } catch (e: kotlinx.coroutines.CancellationException) {
+                    } catch (e: CancellationException) {
                         throw e
                     } catch (e: FirebaseNetworkException) {
                         errorMessage =  "Network error. Please try again."

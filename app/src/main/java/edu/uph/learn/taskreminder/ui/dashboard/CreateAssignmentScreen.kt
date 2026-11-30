@@ -1,6 +1,8 @@
 package edu.uph.learn.taskreminder.ui.dashboard
 
+import android.content.Context
 import android.util.Log
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -27,6 +29,7 @@ import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
@@ -38,21 +41,27 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.google.firebase.auth.FirebaseAuth
+import edu.uph.learn.taskreminder.TaskReminderApplication
+import edu.uph.learn.taskreminder.data.assignment.Assignment
 import edu.uph.learn.taskreminder.data.assignment.AssignmentService
 import edu.uph.learn.taskreminder.domain.assignment.AssignmentField
 import edu.uph.learn.taskreminder.domain.assignment.AssignmentValidator
 import edu.uph.learn.taskreminder.ui.component.FormField
 import edu.uph.learn.taskreminder.ui.component.InternalHeader
+import edu.uph.learn.taskreminder.ui.profile.ReminderOptions
 import edu.uph.learn.taskreminder.ui.theme.ColdBackground
 import edu.uph.learn.taskreminder.ui.theme.Danger
 import edu.uph.learn.taskreminder.ui.theme.Ink
@@ -71,31 +80,31 @@ import java.util.TimeZone
 fun CreateAssignmentScreen(
     onBack: () -> Unit,
     onCreated: () -> Unit,
-    assignment: edu.uph.learn.taskreminder.data.assignment.Assignment? = null
+    assignment: Assignment? = null
 ) {
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = LocalContext.current
 
     val viewModel: AssignmentViewModel = viewModel(
         factory = remember(context) {
-            val app = context.applicationContext as edu.uph.learn.taskreminder.TaskReminderApplication
+            val app = context.applicationContext as TaskReminderApplication
             val service = AssignmentService(app.repository)
 
             AssignmentViewModelFactory(service)
         }
     )
 
-    val uid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid.orEmpty()
-    val defaults = remember(uid) { context.getSharedPreferences("reminder_defaults_$uid", android.content.Context.MODE_PRIVATE) }
-    var reminderEnabled by androidx.compose.runtime.saveable.rememberSaveable(assignment?.id) {
+    val uid = FirebaseAuth.getInstance().currentUser?.uid.orEmpty()
+    val defaults = remember(uid) { context.getSharedPreferences("reminder_defaults_$uid", Context.MODE_PRIVATE) }
+    var reminderEnabled by rememberSaveable(assignment?.id) {
         mutableStateOf(assignment?.reminderEnabled ?: defaults.getBoolean("enabled", false))
     }
-    var reminderMinutes by androidx.compose.runtime.saveable.rememberSaveable(assignment?.id) {
+    var reminderMinutes by rememberSaveable(assignment?.id) {
         mutableLongStateOf(assignment?.reminderTime?.let { (assignment.dueDate - it) / 60_000 } ?: defaults.getLong("minutes", 1440))
     }
-    var title by androidx.compose.runtime.saveable.rememberSaveable(assignment?.id) { mutableStateOf(assignment?.title.orEmpty()) }
-    var course by androidx.compose.runtime.saveable.rememberSaveable(assignment?.id) { mutableStateOf(assignment?.course.orEmpty()) }
-    var notes by androidx.compose.runtime.saveable.rememberSaveable(assignment?.id) { mutableStateOf(assignment?.description.orEmpty()) }
-    var dueDateTime by androidx.compose.runtime.saveable.rememberSaveable(assignment?.id) {
+    var title by rememberSaveable(assignment?.id) { mutableStateOf(assignment?.title.orEmpty()) }
+    var course by rememberSaveable(assignment?.id) { mutableStateOf(assignment?.course.orEmpty()) }
+    var notes by rememberSaveable(assignment?.id) { mutableStateOf(assignment?.description.orEmpty()) }
+    var dueDateTime by rememberSaveable(assignment?.id) {
         mutableLongStateOf(assignment?.dueDate ?: defaultDueDateTime())
     }
 
@@ -190,11 +199,11 @@ fun CreateAssignmentScreen(
 
                 Spacer(Modifier.height(6.dp))
 
-                androidx.compose.material3.Surface(
+                Surface(
                     onClick = { showDatePicker = true }, enabled = !isCreating,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
                     shape = RoundedCornerShape(16.dp), color = Color.White,
-                    border = androidx.compose.foundation.BorderStroke(1.dp,
+                    border = BorderStroke(1.dp,
                         if (fieldErrors[AssignmentField.DUE_DATE] != null) Danger else SoftMint)
                 ) {
                     Text(dateFormatter.format(Date(dueDateTime)), color = Ink, fontFamily = interFamily,
@@ -214,11 +223,11 @@ fun CreateAssignmentScreen(
 
                 Spacer(Modifier.height(6.dp))
 
-                androidx.compose.material3.Surface(
+                Surface(
                     onClick = { showTimePicker = true }, enabled = !isCreating,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
                     shape = RoundedCornerShape(16.dp), color = Color.White,
-                    border = androidx.compose.foundation.BorderStroke(1.dp,
+                    border = BorderStroke(1.dp,
                         if (fieldErrors[AssignmentField.DUE_DATE] != null) Danger else SoftMint)
                 ) {
                     Text(timeFormatter.format(Date(dueDateTime)), color = Ink, fontFamily = interFamily,
@@ -239,7 +248,7 @@ fun CreateAssignmentScreen(
         }
 
         Spacer(Modifier.height(20.dp))
-        edu.uph.learn.taskreminder.ui.profile.ReminderOptions(
+        ReminderOptions(
             reminderEnabled, reminderMinutes,
             { reminderEnabled = it; viewModel.clearError() },
             { reminderMinutes = it; viewModel.clearError() }
