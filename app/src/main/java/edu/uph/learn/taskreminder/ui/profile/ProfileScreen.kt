@@ -58,7 +58,6 @@ fun ProfileScreen(
             .padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(0.dp)
     ) {
-        // Heading
         Text(
             text = "Profile",
             color = Ink,
@@ -76,7 +75,6 @@ fun ProfileScreen(
 
         Spacer(Modifier.height(24.dp))
 
-        // Account identity
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -118,7 +116,6 @@ fun ProfileScreen(
 
         Spacer(Modifier.height(36.dp))
 
-        // Account section
         Text(
             text = "ACCOUNT",
             color = Ink,
@@ -147,7 +144,6 @@ fun ProfileScreen(
 
         Spacer(Modifier.height(32.dp))
 
-        // Destructive action
         Surface(
             onClick = onLogout,
             modifier = Modifier.fillMaxWidth(),

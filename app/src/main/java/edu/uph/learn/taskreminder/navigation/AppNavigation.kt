@@ -118,7 +118,6 @@ fun AppNavigation(notificationTask: Pair<String, String>? = null, onNotification
         Log.d("AppNavigation", "Current route: $currentRoute, isAuthenticated: $isAuthenticated")
 
         when {
-            // Startup destination.
             currentRoute == Routes.SPLASH -> {
                 val destination = if (isAuthenticated) {
                     Routes.DASHBOARD
@@ -130,14 +129,12 @@ fun AppNavigation(notificationTask: Pair<String, String>? = null, onNotification
                     launchSingleTop = true
                 }
             }
-            // Successful login or registration.
             isAuthenticated && currentRoute in setOf(Routes.LOGIN, Routes.REGISTER) -> {
                 navController.navigate(Routes.DASHBOARD) {
                     popUpTo(Routes.LOGIN) { inclusive = true }
                     launchSingleTop = true
                 }
             }
-            // Logout: return to Login from any protected screen
             !isAuthenticated && currentRoute in protectedRoutes -> {
                 navController.navigate(Routes.LOGIN) {
                     popUpTo(navController.graph.id) { inclusive = true }

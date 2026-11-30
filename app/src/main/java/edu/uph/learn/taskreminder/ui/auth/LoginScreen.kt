@@ -47,11 +47,9 @@ fun LoginScreen(
     onClickRegister: () -> Unit,
     onClickResetPassword: () -> Unit
 ) {
-    // Form Fields
     var email by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
 
-    // Form State
     var fieldErrors by remember { mutableStateOf(mapOf<AuthField, String>()) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var isLoggingIn by remember { mutableStateOf(false) }
@@ -67,7 +65,6 @@ fun LoginScreen(
     ) {
         ExternalHeader()
 
-        // Top Section
         Text(
             text = "Make every deadline",
             color = Ink,
@@ -100,7 +97,6 @@ fun LoginScreen(
 
         Spacer(Modifier.height(48.dp))
 
-        // Form Section
         FormField(
             label = "Email Address",
             value = email,
@@ -128,7 +124,6 @@ fun LoginScreen(
             errorMessage = fieldErrors[AuthField.PASSWORD]
         )
 
-        // Action Section
         SubtextButton(
             "Forgot password?",
             onClickResetPassword,

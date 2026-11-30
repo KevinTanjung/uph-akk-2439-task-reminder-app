@@ -92,7 +92,6 @@ fun CreateAssignmentScreen(
     var reminderMinutes by androidx.compose.runtime.saveable.rememberSaveable(assignment?.id) {
         mutableLongStateOf(assignment?.reminderTime?.let { (assignment.dueDate - it) / 60_000 } ?: defaults.getLong("minutes", 1440))
     }
-    // Form fields
     var title by androidx.compose.runtime.saveable.rememberSaveable(assignment?.id) { mutableStateOf(assignment?.title.orEmpty()) }
     var course by androidx.compose.runtime.saveable.rememberSaveable(assignment?.id) { mutableStateOf(assignment?.course.orEmpty()) }
     var notes by androidx.compose.runtime.saveable.rememberSaveable(assignment?.id) { mutableStateOf(assignment?.description.orEmpty()) }
@@ -100,7 +99,6 @@ fun CreateAssignmentScreen(
         mutableLongStateOf(assignment?.dueDate ?: defaultDueDateTime())
     }
 
-    // Form state
     var fieldErrors by remember {
         mutableStateOf(mapOf<AssignmentField, String>())
     }
@@ -181,7 +179,6 @@ fun CreateAssignmentScreen(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Due Date
             Column(modifier = Modifier.weight(1.4f)) {
                 Text(
                     text = "Due Date",
@@ -206,7 +203,6 @@ fun CreateAssignmentScreen(
                 }
             }
 
-            // Due Time
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "Due Time",
@@ -309,7 +305,6 @@ fun CreateAssignmentScreen(
         }
     }
 
-    // Material 3 Compose date picker
     if (showDatePicker) {
         val datePickerState = rememberDatePickerState(
             initialSelectedDateMillis = dueDateTime.toUtcDateMillis()
@@ -341,7 +336,6 @@ fun CreateAssignmentScreen(
         }
     }
 
-    // Material 3 Compose time picker
     if (showTimePicker) {
         val currentTime = Calendar.getInstance().apply {
             timeInMillis = dueDateTime

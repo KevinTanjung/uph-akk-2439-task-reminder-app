@@ -100,7 +100,6 @@ internal fun DashboardContent(
         item {
         Spacer(Modifier.height(24.dp))
 
-        // Greeting and profile
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
@@ -141,7 +140,6 @@ internal fun DashboardContent(
 
         Spacer(Modifier.height(24.dp))
 
-        // Weekly summary
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(24.dp),
@@ -201,7 +199,6 @@ internal fun DashboardContent(
         }
         if (assignments.any { it.syncStatus == "PENDING" }) Text("Changes saved on this device. Waiting for cloud sync.", color = MutedText)
 
-        // Coming up section
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(24.dp),

@@ -47,10 +47,8 @@ import kotlinx.coroutines.launch
 fun ResetPasswordScreen(
     onBackToLogin: () -> Unit
 ) {
-    // Form Fields
     var email by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
 
-    // Form State
     var fieldErrors by remember { mutableStateOf(mapOf<AuthField, String>()) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var successMessage by remember { mutableStateOf<String?>(null) }
@@ -67,7 +65,6 @@ fun ResetPasswordScreen(
     ) {
         ExternalHeader()
 
-        // Top Section
         Text(
             text = "Reset Password",
             color = Ink,
@@ -101,7 +98,6 @@ fun ResetPasswordScreen(
 
         Spacer(Modifier.height(16.dp))
 
-        // Action Section
         errorMessage?.let { message ->
             Text(
                 text = message,

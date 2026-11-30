@@ -36,12 +36,10 @@ fun EditPasswordScreen(
     onPasswordUpdated: () -> Unit,
     viewModel: EditPasswordViewModel = viewModel()
 ) {
-    // Form Fields
     var oldPassword by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var passwordConfirmation by remember { mutableStateOf("") }
 
-    // Form State
     var fieldErrors by remember { mutableStateOf(mapOf<AuthField, String>()) }
     val errorMessage by viewModel.errorMessage.collectAsState()
     val isEditingPassword by viewModel.isEditingPassword.collectAsState()
@@ -61,7 +59,6 @@ fun EditPasswordScreen(
             .background(ColdBackground)
             .padding(24.dp)
     ) {
-        // Top Section
         InternalHeader(
             title = "Edit Password",
             subtitle = "Choose a strong password to protect your account.",
@@ -70,7 +67,6 @@ fun EditPasswordScreen(
 
         Spacer(Modifier.height(24.dp))
 
-        // Form Section
         PasswordField(
             label = "Current Password",
             value = oldPassword,
@@ -114,7 +110,6 @@ fun EditPasswordScreen(
 
         Spacer(Modifier.height(16.dp))
 
-        // Action Section
         errorMessage?.let { message ->
             Text(
                 text = message,

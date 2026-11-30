@@ -44,12 +44,10 @@ fun RegisterScreen(
     onRegisterSuccess: () -> Unit,
     onBackToLogin: () -> Unit
 ) {
-    // Form Fields
     var email by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var passwordConfirmation by remember { mutableStateOf("") }
 
-    // Form State
     var fieldErrors by remember { mutableStateOf(mapOf<AuthField, String>()) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var isRegistering by remember { mutableStateOf(false) }
@@ -65,7 +63,6 @@ fun RegisterScreen(
     ) {
         ExternalHeader()
 
-        // Top Section
         Text(
             text = "Create Your Account",
             color = Ink,
@@ -84,7 +81,6 @@ fun RegisterScreen(
 
         Spacer(Modifier.height(24.dp))
 
-        // Form Section
         FormField(
             label = "Email Address",
             value = email,
@@ -129,7 +125,6 @@ fun RegisterScreen(
 
         Spacer(Modifier.height(16.dp))
 
-        // Action Section
         errorMessage?.let { message ->
             Text(
                 text = message,

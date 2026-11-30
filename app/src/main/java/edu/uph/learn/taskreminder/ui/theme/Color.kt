@@ -2,30 +2,24 @@ package edu.uph.learn.taskreminder.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Brand
 val PrimaryTeal = Color(0xFF2E575E)
 val CoralAccent = Color(0xFFE39C66)
 
-// Backgrounds
 val WarmBackground = Color(0xFFF7F9F5)
 val ColdBackground = Color(0xFFF6F8F5)
 val SoftMint = Color(0xFFDBEBE6)
 val SoftMintLight = Color(0xFFDEE5E1)
 
-// Text
 val Ink = Color(0xFF17292B)
 val MutedText = Color(0xFF5C6E6E)
 
-// Assignment status colors
 val DueSoon = Color(0xFFFCF2D9)
 val Completed = Color(0xFF307A59)
 val Danger = Color(0xFFE35947)
 
-// Assignment card
 val AssignmentCardBackground = Color(0xFFFFFFFF)
 val AssignmentCardBorder = SoftMintLight
 
-// Status badge colors
 val DueToday = Color(0xFFFCEADE)
 val DueTodayText = Color(0xFFE97952)
 
