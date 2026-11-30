@@ -1,10 +1,12 @@
 package edu.uph.learn.taskreminder
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import edu.uph.learn.taskreminder.navigation.AppNavigation
@@ -12,15 +14,15 @@ import edu.uph.learn.taskreminder.ui.theme.TaskReminderTheme
 
 class MainActivity : ComponentActivity() {
     private var notificationTask by
-        androidx.compose.runtime.mutableStateOf<Pair<String, String>?>(null)
+        mutableStateOf<Pair<String, String>?>(null)
 
-    override fun onNewIntent(intent: android.content.Intent) {
+    override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         readNotification(intent)
     }
 
-    private fun readNotification(intent: android.content.Intent) {
+    private fun readNotification(intent: Intent) {
         val id =
             intent.data
                 ?.takeIf { it.scheme == "taskreminder" && it.host == "assignment" }

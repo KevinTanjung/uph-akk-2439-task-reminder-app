@@ -1,6 +1,7 @@
 package edu.uph.learn.taskreminder.data.assignment
 
 import android.content.Context
+import android.util.Log
 import androidx.work.*
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestoreException
@@ -18,7 +19,7 @@ class AssignmentSyncWorker(context: Context, params: WorkerParameters) : Corouti
         } catch (e: CancellationException) { throw e
         } catch (e: Exception) {
             if (FirebaseAuth.getInstance().currentUser?.uid != userId) return Result.success()
-            android.util.Log.e("AssignmentSync", "Cloud sync failed", e)
+            Log.e("AssignmentSync", "Cloud sync failed", e)
             repository.reportSyncError(if (e is FirebaseFirestoreException && e.code == FirebaseFirestoreException.Code.PERMISSION_DENIED)
                 "Cloud access was denied. Your changes are saved on this device."
                 else "Cloud sync is unavailable. Your changes are saved on this device. Check your connection and retry.")

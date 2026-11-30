@@ -1,6 +1,9 @@
 package edu.uph.learn.taskreminder.data.assignment
 
 import com.google.firebase.auth.FirebaseAuth
+import edu.uph.learn.taskreminder.domain.assignment.AssignmentField
+import edu.uph.learn.taskreminder.domain.assignment.AssignmentValidator
+import edu.uph.learn.taskreminder.domain.assignment.ReminderPolicy
 import java.util.UUID
 import kotlinx.coroutines.flow.Flow
 
@@ -18,8 +21,8 @@ class AssignmentService(
         val userId = auth.currentUser?.uid
             ?: throw IllegalStateException("You must be signed in.")
 
-        require(edu.uph.learn.taskreminder.domain.assignment.AssignmentValidator.validateCreate(title, course, dueDate, description).isEmpty()) { "Enter a title, course and future deadline." }
-        val reminderTime = edu.uph.learn.taskreminder.domain.assignment.ReminderPolicy.time(dueDate, reminderMinutes)
+        require(AssignmentValidator.validateCreate(title, course, dueDate, description).isEmpty()) { "Enter a title, course and future deadline." }
+        val reminderTime = ReminderPolicy.time(dueDate, reminderMinutes)
         val now = System.currentTimeMillis()
 
         val assignment = Assignment(
@@ -40,13 +43,13 @@ class AssignmentService(
     private fun userId() = auth.currentUser?.uid ?: error("You must be signed in.")
 
     suspend fun update(id: String, title: String, course: String, description: String, dueDate: Long, reminderMinutes: Long?) {
-        require(edu.uph.learn.taskreminder.domain.assignment.AssignmentValidator.validateCreate(title, course, dueDate, description)
-            .minus(edu.uph.learn.taskreminder.domain.assignment.AssignmentField.DUE_DATE).isEmpty()) { "Enter a title (up to 200 characters), course (up to 120), and notes (up to 5000)." }
+        require(AssignmentValidator.validateCreate(title, course, dueDate, description)
+            .minus(AssignmentField.DUE_DATE).isEmpty()) { "Enter a title (up to 200 characters), course (up to 120), and notes (up to 5000)." }
         repository.change(userId(), id) { old ->
             require(dueDate == old.dueDate || dueDate > System.currentTimeMillis()) { "Choose a future deadline." }
             val time = if (old.reminderEnabled && old.dueDate == dueDate && old.reminderTime != null &&
                 (dueDate - old.reminderTime) / 60_000 == reminderMinutes) old.reminderTime
-            else edu.uph.learn.taskreminder.domain.assignment.ReminderPolicy.time(dueDate, reminderMinutes)
+            else ReminderPolicy.time(dueDate, reminderMinutes)
             old.copy(title = title.trim(), course = course.trim(), description = description.trim(),
                 dueDate = dueDate, reminderTime = time, reminderEnabled = time != null)
         }

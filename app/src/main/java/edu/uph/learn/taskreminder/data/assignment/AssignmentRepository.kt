@@ -3,6 +3,7 @@ package edu.uph.learn.taskreminder.data.assignment
 import androidx.room.withTransaction
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
+import edu.uph.learn.taskreminder.domain.assignment.AssignmentSyncPolicy
 import edu.uph.learn.taskreminder.reminder.ReminderScheduler
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -65,7 +66,7 @@ class AssignmentRepository(
             val winner = firestore.runTransaction { transaction ->
                 val snapshot = transaction.get(ref)
                 val remote = if (snapshot.exists()) AssignmentDocument.decode(snapshot.id, userId, snapshot.data!!) else null
-                val winner = edu.uph.learn.taskreminder.domain.assignment.AssignmentSyncPolicy.winner(local, remote)
+                val winner = AssignmentSyncPolicy.winner(local, remote)
                 if (winner != remote) transaction.set(ref, AssignmentDocument.encode(winner))
                 winner.copy(syncStatus = "SYNCED")
             }.await()

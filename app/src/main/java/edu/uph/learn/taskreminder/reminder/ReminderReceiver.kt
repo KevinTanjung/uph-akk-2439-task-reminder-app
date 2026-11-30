@@ -6,7 +6,9 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -92,7 +94,7 @@ class ReminderReceiver : BroadcastReceiver() {
                     val open =
                         Intent(context, MainActivity::class.java)
                             .setAction(Intent.ACTION_VIEW)
-                            .setData(android.net.Uri.parse("taskreminder://assignment/$id"))
+                            .setData(Uri.parse("taskreminder://assignment/$id"))
                             .putExtra("user_id", userId)
                             .addFlags(
                                 Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -156,7 +158,7 @@ class ReminderReceiver : BroadcastReceiver() {
                     }
                 }
             } catch (e: Exception) {
-                android.util.Log.e("ReminderReceiver", "Unable to deliver reminder", e)
+                Log.e("ReminderReceiver", "Unable to deliver reminder", e)
             } finally {
                 result.finish()
             }

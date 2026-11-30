@@ -1,6 +1,7 @@
 package edu.uph.learn.taskreminder
 
 import android.app.Application
+import android.util.Log
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.MetadataChanges
@@ -89,7 +90,7 @@ class TaskReminderApplication : Application() {
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Exception) {
-                            android.util.Log.e(
+                            Log.e(
                                 "AssignmentSync",
                                 "Unable to read cloud assignments",
                                 e,

@@ -6,12 +6,14 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationManagerCompat
+import com.google.firebase.auth.FirebaseAuth
 import edu.uph.learn.taskreminder.data.assignment.Assignment
+import edu.uph.learn.taskreminder.domain.assignment.ReminderPolicy
 
 class ReminderScheduler(
     private val context: Context,
     private val currentUserId: () -> String? = {
-        com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid
+        FirebaseAuth.getInstance().currentUser?.uid
     },
 ) {
     private val alarms = context.getSystemService(AlarmManager::class.java)
@@ -83,7 +85,7 @@ class ReminderScheduler(
 
         val snoozed = snoozedTime(task)
         val triggerTime =
-            edu.uph.learn.taskreminder.domain.assignment.ReminderPolicy.triggerTime(
+            ReminderPolicy.triggerTime(
                 task,
                 delivered.getLong(key, 0),
                 snoozedTime = snoozed,
@@ -134,7 +136,7 @@ class ReminderScheduler(
         now: Long = System.currentTimeMillis(),
     ): Boolean {
         val next =
-            edu.uph.learn.taskreminder.domain.assignment.ReminderPolicy.snoozeTime(
+            ReminderPolicy.snoozeTime(
                 task,
                 currentUserId(),
                 scheduledTime,
