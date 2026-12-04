@@ -14,15 +14,22 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.room.withTransaction
 import com.google.firebase.auth.FirebaseAuth
+import dagger.hilt.android.AndroidEntryPoint
 import edu.uph.learn.taskreminder.MainActivity
 import edu.uph.learn.taskreminder.R
 import edu.uph.learn.taskreminder.data.assignment.AssignmentDatabase
 import edu.uph.learn.taskreminder.domain.assignment.ReminderPolicy
 import java.text.DateFormat
 import java.util.Date
+import javax.inject.Inject
 import kotlinx.coroutines.*
 
+@AndroidEntryPoint
 class ReminderReceiver : BroadcastReceiver() {
+    @Inject lateinit var scheduler: ReminderScheduler
+    @Inject lateinit var auth: FirebaseAuth
+    @Inject lateinit var database: AssignmentDatabase
+
     override fun onReceive(context: Context, intent: Intent) {
         val result = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
@@ -30,7 +37,6 @@ class ReminderReceiver : BroadcastReceiver() {
                 val uri = intent.data ?: return@launch
                 val userId = uri.pathSegments.getOrNull(0) ?: return@launch
                 val id = uri.pathSegments.getOrNull(1) ?: return@launch
-                val database = AssignmentDatabase.getInstance(context)
 
                 database.withTransaction {
                     val task = database.assignmentDao().get(userId, id) ?: return@withTransaction
@@ -38,7 +44,7 @@ class ReminderReceiver : BroadcastReceiver() {
                     if (
                         !ReminderPolicy.shouldNotify(
                             task,
-                            FirebaseAuth.getInstance().currentUser?.uid,
+                            auth.currentUser?.uid,
                             time,
                             System.currentTimeMillis(),
                         )
@@ -46,7 +52,6 @@ class ReminderReceiver : BroadcastReceiver() {
                         return@withTransaction
                     }
 
-                    val scheduler = ReminderScheduler(context)
                     val deliveryTime = intent.getLongExtra("delivery_time", time)
                     if (intent.action == ReminderScheduler.ACTION_SNOOZE) {
                         if (intent.getLongExtra("revision", 0) == task.updatedAt) {
@@ -148,7 +153,7 @@ class ReminderReceiver : BroadcastReceiver() {
                     val notification = builder.build()
                     withContext(Dispatchers.Main.immediate) {
                         if (
-                            FirebaseAuth.getInstance().currentUser?.uid != userId ||
+                            auth.currentUser?.uid != userId ||
                                 prefs.getLong(deliveryKey, 0) == deliveryTime
                         ) {
                             return@withContext

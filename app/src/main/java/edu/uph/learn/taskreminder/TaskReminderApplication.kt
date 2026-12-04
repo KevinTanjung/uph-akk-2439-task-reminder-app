@@ -2,31 +2,36 @@ package edu.uph.learn.taskreminder
 
 import android.app.Application
 import android.util.Log
+import androidx.hilt.work.HiltWorkerFactory
+import androidx.work.Configuration
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.MetadataChanges
+import dagger.hilt.android.HiltAndroidApp
 import edu.uph.learn.taskreminder.data.assignment.*
 import edu.uph.learn.taskreminder.reminder.ReminderScheduler
+import javax.inject.Inject
 import kotlinx.coroutines.*
 
-class TaskReminderApplication : Application() {
+@HiltAndroidApp
+class TaskReminderApplication : Application(), Configuration.Provider {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    val scheduler by lazy { ReminderScheduler(this) }
-    val repository by lazy {
-        AssignmentRepository(
-            AssignmentDatabase.getInstance(this),
-            scheduler,
-            { AssignmentSyncWorker.enqueue(this, it) },
-        )
-    }
+    @Inject lateinit var scheduler: ReminderScheduler
+    @Inject lateinit var repository: AssignmentRepository
+    @Inject lateinit var auth: FirebaseAuth
+    @Inject lateinit var database: AssignmentDatabase
+    @Inject lateinit var workerFactory: HiltWorkerFactory
+
+    override val workManagerConfiguration: Configuration
+        get() = Configuration.Builder().setWorkerFactory(workerFactory).build()
+
     private var observation: Job? = null
     private var remoteListener: ListenerRegistration? = null
     private var activeUser: String? = null
 
     override fun onCreate() {
         super.onCreate()
-        scheduler
-        FirebaseAuth.getInstance().addAuthStateListener { auth ->
+        auth.addAuthStateListener { auth ->
             val userId = auth.currentUser?.uid
             if (userId == activeUser && observation != null) {
                 return@addAuthStateListener
@@ -57,7 +62,7 @@ class TaskReminderApplication : Application() {
     }
 
     fun retrySync() {
-        val userId = FirebaseAuth.getInstance().currentUser?.uid ?: return
+        val userId = auth.currentUser?.uid ?: return
         listenForAssignments(userId)
         repository.retrySync(userId)
     }
@@ -107,14 +112,14 @@ class TaskReminderApplication : Application() {
     fun restoreReminders(onFinished: () -> Unit = {}) {
         scope.launch {
             try {
-                val userId = FirebaseAuth.getInstance().currentUser?.uid
+                val userId = auth.currentUser?.uid
 
                 if (userId != null) {
                     val tasks =
-                        AssignmentDatabase.getInstance(this@TaskReminderApplication)
+                        database
                             .assignmentDao()
                             .getAll(userId)
-                    if (FirebaseAuth.getInstance().currentUser?.uid == userId) {
+                    if (auth.currentUser?.uid == userId) {
                         tasks.forEach(scheduler::update)
                     }
                 } else {

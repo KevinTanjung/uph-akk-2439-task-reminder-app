@@ -9,9 +9,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import dagger.hilt.android.AndroidEntryPoint
 import edu.uph.learn.taskreminder.navigation.AppNavigation
 import edu.uph.learn.taskreminder.ui.theme.TaskReminderTheme
 
+@AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     private var notificationTask by
         mutableStateOf<Pair<String, String>?>(null)

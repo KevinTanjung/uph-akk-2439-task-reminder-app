@@ -1,24 +1,31 @@
 package edu.uph.learn.taskreminder.data.assignment
 
+import androidx.hilt.work.HiltWorker
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedInject
 import android.content.Context
 import android.util.Log
 import androidx.work.*
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestoreException
-import edu.uph.learn.taskreminder.TaskReminderApplication
 import kotlinx.coroutines.CancellationException
 
-class AssignmentSyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+@HiltWorker
+class AssignmentSyncWorker @AssistedInject constructor(
+    @Assisted context: Context,
+    @Assisted params: WorkerParameters,
+    private val repository: AssignmentRepository,
+    private val auth: FirebaseAuth,
+) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val userId = inputData.getString("user_id") ?: return Result.failure()
-        if (FirebaseAuth.getInstance().currentUser?.uid != userId) return Result.success()
-        val repository = (applicationContext as TaskReminderApplication).repository
+        if (auth.currentUser?.uid != userId) return Result.success()
         return try {
             repository.sync(userId)
             Result.success()
         } catch (e: CancellationException) { throw e
         } catch (e: Exception) {
-            if (FirebaseAuth.getInstance().currentUser?.uid != userId) return Result.success()
+            if (auth.currentUser?.uid != userId) return Result.success()
             Log.e("AssignmentSync", "Cloud sync failed", e)
             repository.reportSyncError(if (e is FirebaseFirestoreException && e.code == FirebaseFirestoreException.Code.PERMISSION_DENIED)
                 "Cloud access was denied. Your changes are saved on this device."
