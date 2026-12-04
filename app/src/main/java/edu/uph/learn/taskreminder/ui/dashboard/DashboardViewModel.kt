@@ -2,11 +2,15 @@ package edu.uph.learn.taskreminder.ui.dashboard
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
 import edu.uph.learn.taskreminder.data.assignment.Assignment
 import edu.uph.learn.taskreminder.data.assignment.AssignmentService
+import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
@@ -16,12 +20,13 @@ data class DashboardUiState(
     val error: String? = null
 )
 
-class DashboardViewModel(
+@HiltViewModel
+class DashboardViewModel @Inject constructor(
     service: AssignmentService
 ) : ViewModel() {
 
     val uiState: StateFlow<DashboardUiState> =
-        service.observeAssignmentsForCurrentUser()
+        flow { emitAll(service.observeAssignmentsForCurrentUser()) }
             .map { assignments ->
                 DashboardUiState(
                     assignments = assignments,

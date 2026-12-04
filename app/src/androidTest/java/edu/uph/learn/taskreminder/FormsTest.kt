@@ -2,7 +2,7 @@ package edu.uph.learn.taskreminder
 
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.StateRestorationTester
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import edu.uph.learn.taskreminder.ui.auth.RegisterScreen
 import edu.uph.learn.taskreminder.ui.auth.ResetPasswordScreen
 import edu.uph.learn.taskreminder.ui.dashboard.CreateAssignmentScreen
@@ -11,7 +11,7 @@ import org.junit.Rule
 import org.junit.Test
 
 class FormsTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createAndroidComposeRule<FormTestActivity>()
 
     @Test fun assignmentValidationKeepsValuesAndDateTimeControlsAreAccessible() {
         val restoration = StateRestorationTester(compose)

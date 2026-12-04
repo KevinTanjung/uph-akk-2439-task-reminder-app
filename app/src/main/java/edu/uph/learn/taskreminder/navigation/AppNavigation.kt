@@ -12,9 +12,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -23,14 +21,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.google.firebase.auth.FirebaseUser
+import dagger.hilt.android.lifecycle.HiltViewModel
 import edu.uph.learn.taskreminder.TaskReminderApplication
-import edu.uph.learn.taskreminder.data.assignment.AssignmentService
 import edu.uph.learn.taskreminder.data.auth.AuthService
 import edu.uph.learn.taskreminder.ui.auth.EditPasswordScreen
 import edu.uph.learn.taskreminder.ui.auth.LoginScreen
@@ -41,16 +43,19 @@ import edu.uph.learn.taskreminder.ui.component.Snackbar
 import edu.uph.learn.taskreminder.ui.component.SnackbarType
 import edu.uph.learn.taskreminder.ui.component.TaskBottomBar
 import edu.uph.learn.taskreminder.ui.dashboard.AssignmentDetailScreen
+import edu.uph.learn.taskreminder.ui.dashboard.AssignmentDetailViewModel
 import edu.uph.learn.taskreminder.ui.dashboard.CreateAssignmentScreen
 import edu.uph.learn.taskreminder.ui.dashboard.DashboardScreen
 import edu.uph.learn.taskreminder.ui.dashboard.DashboardViewModel
-import edu.uph.learn.taskreminder.ui.dashboard.DashboardViewModelFactory
 import edu.uph.learn.taskreminder.ui.profile.ProfileScreen
 import edu.uph.learn.taskreminder.ui.profile.ReminderSettingsScreen
 import edu.uph.learn.taskreminder.ui.splash.SplashScreen
 import edu.uph.learn.taskreminder.ui.theme.WarmBackground
+import javax.inject.Inject
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 object Routes {
@@ -80,36 +85,21 @@ private val protectedRoutes = mainRoutes + setOf(
 @Composable
 fun AppNavigation(notificationTask: Pair<String, String>? = null, onNotificationHandled: () -> Unit = {}) {
     val app = LocalContext.current.applicationContext as TaskReminderApplication
-    val service = remember(app) { AssignmentService(app.repository) }
-    var currentUserId by remember { mutableStateOf<String?>(null) }
+    val dependencies: NavigationViewModel = hiltViewModel()
+    val auth = dependencies.auth
+    val session by dependencies.uiState.collectAsStateWithLifecycle()
+    val currentUserId = session.user?.uid
+    val isAuthenticated = session.user != null
+    val authStateResolved = session.authResolved
+    val splashTimeElapsed = session.splashElapsed
     val navController = rememberNavController()
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
 
-    var splashTimeElapsed by remember { mutableStateOf(false) }
-    var authStateResolved by remember { mutableStateOf(false) }
-    var isAuthenticated by remember { mutableStateOf(false) }
     var snackbarType by remember { mutableStateOf(SnackbarType.SUCCESS) }
 
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
-
-    DisposableEffect(Unit) {
-        val listener = AuthService.addAuthStateListener { user ->
-            Log.d("AppNavigation", "Current user: ${user?.uid ?: "None"}")
-            currentUserId = user?.uid
-            isAuthenticated = user != null
-            authStateResolved = true
-        }
-        onDispose {
-            AuthService.removeAuthStateListener(listener)
-        }
-    }
-
-    LaunchedEffect(Unit) {
-        delay(1.seconds)
-        splashTimeElapsed = true
-    }
 
     LaunchedEffect(
         authStateResolved,
@@ -227,10 +217,7 @@ fun AppNavigation(notificationTask: Pair<String, String>? = null, onNotification
             }
             composable(Routes.DASHBOARD) {
                 if (currentUserId == null) return@composable
-                val dashboardViewModel: DashboardViewModel = viewModel(
-                    key = "dashboard-$currentUserId",
-                    factory = remember(service) { DashboardViewModelFactory(service) }
-                )
+                val dashboardViewModel: DashboardViewModel = hiltViewModel(key = "dashboard-$currentUserId")
                 DashboardScreen(
                     viewModel = dashboardViewModel,
                     onProfileClick = { navController.navigate(Routes.PROFILE) },
@@ -241,11 +228,8 @@ fun AppNavigation(notificationTask: Pair<String, String>? = null, onNotification
             }
             composable(Routes.CALENDAR) {
                 if (currentUserId == null) return@composable
-                val calendarViewModel: DashboardViewModel = viewModel(
-                    key = "calendar-$currentUserId",
-                    factory = remember(service) { DashboardViewModelFactory(service) }
-                )
-                val calendarState by calendarViewModel.uiState.collectAsState()
+                val calendarViewModel: DashboardViewModel = hiltViewModel(key = "calendar-$currentUserId")
+                val calendarState by calendarViewModel.uiState.collectAsStateWithLifecycle()
                 CalendarScreen(
                     state = calendarState,
                     onAssignmentClick = { assignmentId ->
@@ -255,7 +239,7 @@ fun AppNavigation(notificationTask: Pair<String, String>? = null, onNotification
             }
             composable(Routes.PROFILE) {
                 ProfileScreen(
-                    email = AuthService.getCurrentUser()?.email.orEmpty(),
+                    email = session.user?.email.orEmpty(),
                     onClickEditPassword = {
                         navController.navigate(Routes.EDIT_PASSWORD)
                     },
@@ -263,7 +247,7 @@ fun AppNavigation(notificationTask: Pair<String, String>? = null, onNotification
                         navController.navigate(Routes.EDIT_SCHEDULE)
                     },
                     onLogout = {
-                        AuthService.signOut()
+                        auth.signOut()
                     }
                 )
             }
@@ -306,11 +290,17 @@ fun AppNavigation(notificationTask: Pair<String, String>? = null, onNotification
                 )
             }
             composable(Routes.VIEW_ASSIGNMENT) { entry ->
-                AssignmentDestination(entry.arguments?.getString("assignmentId"), service, false,
+                if (currentUserId == null) {
+                    return@composable
+                }
+                AssignmentDestination(entry.arguments?.getString("assignmentId"), false,
                     { navController.popBackStack() }, { id -> navController.navigate("edit_assignment/$id") })
             }
             composable(Routes.EDIT_ASSIGNMENT) { entry ->
-                AssignmentDestination(entry.arguments?.getString("assignmentId"), service, true,
+                if (currentUserId == null) {
+                    return@composable
+                }
+                AssignmentDestination(entry.arguments?.getString("assignmentId"), true,
                     { navController.popBackStack() }, {})
             }
         }
@@ -318,10 +308,24 @@ fun AppNavigation(notificationTask: Pair<String, String>? = null, onNotification
 }
 
 @Composable
-private fun AssignmentDestination(id: String?, service: AssignmentService, editing: Boolean, onBack: () -> Unit, onEdit: (String) -> Unit) {
-    val uid = AuthService.getCurrentUser()?.uid ?: return
-    val flow = remember(uid, service) { service.observeAssignmentsForCurrentUser() }
-    val tasks by flow.collectAsState(initial = null)
+private fun AssignmentDestination(id: String?, editing: Boolean, onBack: () -> Unit, onEdit: (String) -> Unit) {
+    val model: DashboardViewModel = hiltViewModel()
+    val state by model.uiState.collectAsStateWithLifecycle()
+    val tasks = state.assignments.takeUnless { state.isLoading }
+    val detailViewModel: AssignmentDetailViewModel? = if (editing) {
+        null
+    } else {
+        hiltViewModel()
+    }
+    val detailState = detailViewModel?.uiState?.collectAsStateWithLifecycle()
+    val deleted = detailState?.value?.deleted == true
+
+    LaunchedEffect(deleted) {
+        if (deleted) {
+            onBack()
+        }
+    }
+
     val task = tasks?.find { it.id == id }
     if (tasks == null) {
         CircularProgressIndicator()
@@ -333,6 +337,35 @@ private fun AssignmentDestination(id: String?, service: AssignmentService, editi
     } else if (editing) {
         CreateAssignmentScreen(onBack = onBack, onCreated = onBack, assignment = task)
     } else {
-        AssignmentDetailScreen(task, service, onBack, { onEdit(task.id) })
+        AssignmentDetailScreen(task, onBack, { onEdit(task.id) }, requireNotNull(detailViewModel))
     }
 }
+
+@HiltViewModel
+class NavigationViewModel @Inject constructor(
+    val auth: AuthService,
+) : ViewModel() {
+    private val state = MutableStateFlow(SessionUiState())
+    val uiState = state.asStateFlow()
+
+    private val listener = auth.addAuthStateListener { user ->
+        state.value = state.value.copy(user = user, authResolved = true)
+    }
+
+    init {
+        viewModelScope.launch {
+            delay(1.seconds)
+            state.value = state.value.copy(splashElapsed = true)
+        }
+    }
+
+    override fun onCleared() {
+        auth.removeAuthStateListener(listener)
+    }
+}
+
+data class SessionUiState(
+    val user: FirebaseUser? = null,
+    val authResolved: Boolean = false,
+    val splashElapsed: Boolean = false,
+)

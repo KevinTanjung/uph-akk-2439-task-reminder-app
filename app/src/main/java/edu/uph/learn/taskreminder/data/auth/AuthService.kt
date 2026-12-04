@@ -1,12 +1,12 @@
 package edu.uph.learn.taskreminder.data.auth
 
+import javax.inject.Inject
 import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import kotlinx.coroutines.tasks.await
 
-object AuthService {
-    private val auth: FirebaseAuth = FirebaseAuth.getInstance()
+class AuthService @Inject constructor(private val auth: FirebaseAuth) {
 
     // Registration also signs in the new user.
     suspend fun register(

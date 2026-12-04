@@ -1,5 +1,7 @@
 package edu.uph.learn.taskreminder.ui.auth
 
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -17,8 +19,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -26,11 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.google.firebase.FirebaseNetworkException
-import com.google.firebase.auth.FirebaseAuthException
-import edu.uph.learn.taskreminder.data.auth.AuthService
 import edu.uph.learn.taskreminder.domain.auth.AuthField
-import edu.uph.learn.taskreminder.domain.auth.AuthFormValidator
 import edu.uph.learn.taskreminder.ui.component.ExternalHeader
 import edu.uph.learn.taskreminder.ui.component.FormField
 import edu.uph.learn.taskreminder.ui.component.PrimaryButton
@@ -42,21 +38,19 @@ import edu.uph.learn.taskreminder.ui.theme.MutedText
 import edu.uph.learn.taskreminder.ui.theme.PrimaryTeal
 import edu.uph.learn.taskreminder.ui.theme.SoftMint
 import edu.uph.learn.taskreminder.ui.theme.interFamily
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
 
 @Composable
 fun ResetPasswordScreen(
-    onBackToLogin: () -> Unit
+    onBackToLogin: () -> Unit,
+    viewModel: ResetPasswordViewModel = hiltViewModel()
 ) {
     var email by rememberSaveable { mutableStateOf("") }
 
-    var fieldErrors by remember { mutableStateOf(mapOf<AuthField, String>()) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
-    var successMessage by remember { mutableStateOf<String?>(null) }
-    var isSending by remember { mutableStateOf(false) }
-
-    val coroutineScope = rememberCoroutineScope()
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val fieldErrors = state.fieldErrors
+    val errorMessage = state.errorMessage
+    val isSending = state.busy
+    val successMessage = state.successMessage
 
     Column (
         modifier = Modifier
@@ -90,8 +84,7 @@ fun ResetPasswordScreen(
             value = email,
             onValueChange = {
                 email = it
-                errorMessage = null
-                fieldErrors = fieldErrors - AuthField.EMAIL
+                viewModel.clearError(AuthField.EMAIL)
             },
             placeholder = "you@example.com",
             errorMessage = fieldErrors[AuthField.EMAIL],
@@ -126,38 +119,7 @@ fun ResetPasswordScreen(
             enabled = !isSending,
             label = if (isSending) "Sending Instructions..." else "Send Reset Instructions",
             onClick = {
-                if (isSending) {
-                    return@PrimaryButton
-                }
-
-                fieldErrors = AuthFormValidator.validateResetPassword(email)
-                errorMessage = null
-                if (fieldErrors.isNotEmpty()) {
-                    return@PrimaryButton
-                }
-
-                coroutineScope.launch {
-                    isSending = true
-                    errorMessage = null
-                    successMessage = null
-
-                    try {
-                        AuthService.sendPasswordResetEmail(email)
-                        successMessage = "If an account exists for this email, password-reset " +
-                                "instructions may be sent. Check your inbox and spam folder."
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: FirebaseNetworkException) {
-                        errorMessage = "Network error. Please try again."
-                    } catch (e: FirebaseAuthException) {
-                        errorMessage = "Unable to process the request. Please check the email " +
-                                "and try again."
-                    } catch (e: Exception) {
-                        errorMessage = "Something went wrong. Please try again."
-                    } finally {
-                        isSending = false
-                    }
-                }
+                viewModel.submit(email)
             }
         )
 

@@ -5,7 +5,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.firebase.FirebaseNetworkException
 import com.google.firebase.auth.FirebaseAuthException
+import dagger.hilt.android.lifecycle.HiltViewModel
 import edu.uph.learn.taskreminder.data.auth.AuthService
+import edu.uph.learn.taskreminder.domain.auth.AuthField
+import edu.uph.learn.taskreminder.domain.auth.AuthFormValidator
+import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -13,28 +17,31 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 
-class EditPasswordViewModel : ViewModel() {
-    private val _isEditingPassword = MutableStateFlow(false)
-    val isEditingPassword = _isEditingPassword.asStateFlow()
-
-    private val _errorMessage = MutableStateFlow<String?>(null)
-    val errorMessage = _errorMessage.asStateFlow()
+@HiltViewModel
+class EditPasswordViewModel @Inject constructor(private val auth: AuthService) : ViewModel() {
+    private val state = MutableStateFlow(AuthRequestState())
+    val uiState = state.asStateFlow()
 
     private val _events = Channel<EditPasswordUiEvent>(Channel.BUFFERED)
     val events = _events.receiveAsFlow()
 
     fun editPassword(
         oldPassword: String,
-        newPassword: String
+        newPassword: String,
+        confirmation: String
     ) {
-        if (_isEditingPassword.value) return
+        if (state.value.busy) {
+            return
+        }
+        val errors = AuthFormValidator.validateEditPassword(oldPassword, newPassword, confirmation)
+        state.value = AuthRequestState(fieldErrors = errors, busy = errors.isEmpty())
+        if (errors.isNotEmpty()) {
+            return
+        }
 
         viewModelScope.launch {
-            _isEditingPassword.value = true
-            _errorMessage.value = null
-
             try {
-                AuthService.editPassword(
+                auth.editPassword(
                     oldPassword = oldPassword,
                     newPassword = newPassword
                 )
@@ -43,21 +50,21 @@ class EditPasswordViewModel : ViewModel() {
                 throw e
             } catch (e: FirebaseNetworkException) {
                 Log.e("EditPasswordScreen", "FirebaseNetworkException on edit password: ${e.message}", e)
-                _errorMessage.value = "Network error. Please try again."
+                state.value = state.value.copy(errorMessage = "Network error. Please try again.")
             } catch (e: FirebaseAuthException) {
                 Log.e("EditPasswordScreen", "FirebaseAuthException on edit password: ${e.message}", e)
-                _errorMessage.value = "Edit password failed. Please check your current " +
-                        "password and try again."
+                state.value = state.value.copy(errorMessage = "Edit password failed. Please check your current " +
+                        "password and try again.")
             } catch (e: Exception) {
                 Log.e("EditPasswordScreen", "Exception on edit password: ${e.message}", e)
-                _errorMessage.value = "Something went wrong. Please try again."
+                state.value = state.value.copy(errorMessage = "Something went wrong. Please try again.")
             } finally {
-                _isEditingPassword.value = false
+                state.value = state.value.copy(busy = false)
             }
         }
     }
 
-    fun clearError() {
-        _errorMessage.value = null
+    fun clearError(field: AuthField) {
+        state.value = state.value.copy(fieldErrors = state.value.fieldErrors - field, errorMessage = null)
     }
 }

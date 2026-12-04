@@ -1,55 +1,47 @@
 package edu.uph.learn.taskreminder.ui.dashboard
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import edu.uph.learn.taskreminder.data.assignment.Assignment
+import edu.uph.learn.taskreminder.domain.assignment.ReminderPolicy
+import edu.uph.learn.taskreminder.ui.component.InternalHeader
 import edu.uph.learn.taskreminder.ui.component.currentTimeMillis
 import edu.uph.learn.taskreminder.ui.theme.*
-import edu.uph.learn.taskreminder.domain.assignment.ReminderPolicy
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import edu.uph.learn.taskreminder.data.assignment.Assignment
-import edu.uph.learn.taskreminder.data.assignment.AssignmentService
-import edu.uph.learn.taskreminder.ui.component.InternalHeader
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
 
 @Composable
-fun AssignmentDetailScreen(task: Assignment, service: AssignmentService, onBack: () -> Unit, onEdit: () -> Unit) {
-    var saving by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    val scope = rememberCoroutineScope()
-    fun change(delete: Boolean) {
-        if (saving) return
-        saving = true
-        error = null
-        scope.launch {
-            try {
-                if (delete) { service.delete(task.id); onBack() }
-                else service.complete(task.id, !task.isCompleted)
-            } catch (e: CancellationException) { throw e
-            } catch (e: Exception) { error = e.message ?: "Unable to save assignment." }
-            finally { saving = false }
-        }
-    }
-    AssignmentDetailContent(task, saving, error, onBack, onEdit,
-        onToggleComplete = { change(false) }, onDelete = { change(true) })
+fun AssignmentDetailScreen(
+    task: Assignment,
+    onBack: () -> Unit,
+    onEdit: () -> Unit,
+    viewModel: AssignmentDetailViewModel = hiltViewModel(),
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    AssignmentDetailContent(
+        task, state.saving, state.error, onBack, onEdit,
+        onToggleComplete = { viewModel.change(task, delete = false) },
+        onDelete = { viewModel.change(task, delete = true) },
+    )
 }
 
 @Composable

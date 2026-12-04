@@ -1,6 +1,7 @@
 package edu.uph.learn.taskreminder.ui.auth
 
-import android.util.Log
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -16,7 +17,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -24,11 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.google.firebase.FirebaseNetworkException
-import com.google.firebase.auth.FirebaseAuthException
-import edu.uph.learn.taskreminder.data.auth.AuthService
 import edu.uph.learn.taskreminder.domain.auth.AuthField
-import edu.uph.learn.taskreminder.domain.auth.AuthFormValidator
 import edu.uph.learn.taskreminder.ui.component.ExternalHeader
 import edu.uph.learn.taskreminder.ui.component.FormField
 import edu.uph.learn.taskreminder.ui.component.PasswordField
@@ -40,23 +36,21 @@ import edu.uph.learn.taskreminder.ui.theme.Ink
 import edu.uph.learn.taskreminder.ui.theme.MutedText
 import edu.uph.learn.taskreminder.ui.theme.PrimaryTeal
 import edu.uph.learn.taskreminder.ui.theme.interFamily
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
 
 @Composable
 fun LoginScreen(
     onLoginSuccess: () -> Unit,
     onClickRegister: () -> Unit,
-    onClickResetPassword: () -> Unit
+    onClickResetPassword: () -> Unit,
+    viewModel: LoginViewModel = hiltViewModel()
 ) {
     var email by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
 
-    var fieldErrors by remember { mutableStateOf(mapOf<AuthField, String>()) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
-    var isLoggingIn by remember { mutableStateOf(false) }
-
-    val coroutineScope = rememberCoroutineScope()
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val fieldErrors = state.fieldErrors
+    val errorMessage = state.errorMessage
+    val isLoggingIn = state.busy
 
     Column(
         modifier = Modifier
@@ -104,8 +98,7 @@ fun LoginScreen(
             value = email,
             onValueChange = {
                 email = it
-                fieldErrors = fieldErrors - AuthField.EMAIL
-                errorMessage = null
+                viewModel.clearError(AuthField.EMAIL)
             },
             placeholder = "you@example.com",
             errorMessage = fieldErrors[AuthField.EMAIL],
@@ -119,8 +112,7 @@ fun LoginScreen(
             value = password,
             onValueChange = {
                 password = it
-                fieldErrors = fieldErrors - AuthField.PASSWORD
-                errorMessage = null
+                viewModel.clearError(AuthField.PASSWORD)
             },
             placeholder = "Enter your password",
             errorMessage = fieldErrors[AuthField.PASSWORD]
@@ -149,37 +141,7 @@ fun LoginScreen(
             enabled = !isLoggingIn,
             label = if (isLoggingIn) "Logging in..." else "Log In",
             onClick = {
-                if (isLoggingIn) {
-                    return@PrimaryButton
-                }
-
-                fieldErrors = AuthFormValidator.validateLogin(email, password)
-                errorMessage = null
-                if (fieldErrors.isNotEmpty()) {
-                    return@PrimaryButton
-                }
-
-                coroutineScope.launch {
-                    isLoggingIn = true
-                    errorMessage = null
-
-                    try {
-                        val user = AuthService.login(email, password)
-                        Log.d("LoginScreen", "User logged in: ${user.uid}")
-                        onLoginSuccess()
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: FirebaseNetworkException) {
-                        errorMessage =  "Network error. Please try again."
-                    } catch (e: FirebaseAuthException) {
-                        errorMessage = "Login failed. Please check your details and try again."
-                    } catch (e: Exception) {
-                        Log.e("LoginScreen", "Exception on login: ${e.message}", e)
-                        errorMessage = "Something went wrong. Please try again."
-                    } finally {
-                        isLoggingIn = false
-                    }
-                }
+                viewModel.submit(email, password, onLoginSuccess)
             }
         )
 

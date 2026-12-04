@@ -1,7 +1,6 @@
 package edu.uph.learn.taskreminder.ui.profile
 
 import android.Manifest
-import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -18,7 +17,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -29,10 +27,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.google.firebase.auth.FirebaseAuth
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import edu.uph.learn.taskreminder.TaskReminderApplication
 import edu.uph.learn.taskreminder.domain.assignment.ReminderPolicy
 import edu.uph.learn.taskreminder.ui.component.InternalHeader
@@ -203,18 +202,12 @@ fun ReminderOptions(
 }
 
 @Composable
-fun ReminderSettingsScreen(onBack: () -> Unit, onSaved: () -> Unit) {
-    val context = LocalContext.current
-    val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return
-    val prefs =
-        remember(uid) {
-            context.getSharedPreferences(
-                "reminder_defaults_$uid",
-                Context.MODE_PRIVATE,
-            )
-        }
-    var enabled by rememberSaveable(uid) { mutableStateOf(prefs.getBoolean("enabled", false)) }
-    var minutes by rememberSaveable(uid) { mutableLongStateOf(prefs.getLong("minutes", 1440)) }
+fun ReminderSettingsScreen(
+    onBack: () -> Unit,
+    onSaved: () -> Unit,
+    viewModel: ReminderSettingsViewModel = hiltViewModel(),
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
 
     Column(
         Modifier.fillMaxSize()
@@ -228,11 +221,11 @@ fun ReminderSettingsScreen(onBack: () -> Unit, onSaved: () -> Unit) {
             "Choose defaults for new assignments. Existing reminders keep their settings.",
             onBack,
         )
-        ReminderOptions(enabled, minutes, { enabled = it }, { minutes = it })
+        ReminderOptions(state.enabled, state.minutes, viewModel::setEnabled, viewModel::setMinutes)
         PrimaryButton(
             "Save preferences",
             {
-                prefs.edit().putBoolean("enabled", enabled).putLong("minutes", minutes).apply()
+                viewModel.save()
                 onSaved()
             },
         )

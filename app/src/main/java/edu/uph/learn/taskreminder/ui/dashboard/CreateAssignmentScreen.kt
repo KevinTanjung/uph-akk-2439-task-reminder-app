@@ -1,6 +1,5 @@
 package edu.uph.learn.taskreminder.ui.dashboard
 
-import android.content.Context
 import android.util.Log
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -36,7 +35,6 @@ import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -45,18 +43,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.viewmodel.compose.viewModel
-import com.google.firebase.auth.FirebaseAuth
-import edu.uph.learn.taskreminder.TaskReminderApplication
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import edu.uph.learn.taskreminder.data.assignment.Assignment
-import edu.uph.learn.taskreminder.data.assignment.AssignmentService
 import edu.uph.learn.taskreminder.domain.assignment.AssignmentField
 import edu.uph.learn.taskreminder.domain.assignment.AssignmentValidator
 import edu.uph.learn.taskreminder.ui.component.FormField
@@ -80,26 +75,14 @@ import java.util.TimeZone
 fun CreateAssignmentScreen(
     onBack: () -> Unit,
     onCreated: () -> Unit,
-    assignment: Assignment? = null
+    assignment: Assignment? = null,
+    viewModel: AssignmentViewModel = hiltViewModel()
 ) {
-    val context = LocalContext.current
-
-    val viewModel: AssignmentViewModel = viewModel(
-        factory = remember(context) {
-            val app = context.applicationContext as TaskReminderApplication
-            val service = AssignmentService(app.repository)
-
-            AssignmentViewModelFactory(service)
-        }
-    )
-
-    val uid = FirebaseAuth.getInstance().currentUser?.uid.orEmpty()
-    val defaults = remember(uid) { context.getSharedPreferences("reminder_defaults_$uid", Context.MODE_PRIVATE) }
     var reminderEnabled by rememberSaveable(assignment?.id) {
-        mutableStateOf(assignment?.reminderEnabled ?: defaults.getBoolean("enabled", false))
+        mutableStateOf(assignment?.reminderEnabled ?: viewModel.reminderDefaults.enabled)
     }
     var reminderMinutes by rememberSaveable(assignment?.id) {
-        mutableLongStateOf(assignment?.reminderTime?.let { (assignment.dueDate - it) / 60_000 } ?: defaults.getLong("minutes", 1440))
+        mutableLongStateOf(assignment?.reminderTime?.let { (assignment.dueDate - it) / 60_000 } ?: viewModel.reminderDefaults.minutes)
     }
     var title by rememberSaveable(assignment?.id) { mutableStateOf(assignment?.title.orEmpty()) }
     var course by rememberSaveable(assignment?.id) { mutableStateOf(assignment?.course.orEmpty()) }
@@ -115,8 +98,8 @@ fun CreateAssignmentScreen(
     var showDatePicker by remember { mutableStateOf(false) }
     var showTimePicker by remember { mutableStateOf(false) }
 
-    val errorMessage by viewModel.errorMessage.collectAsState()
-    val isCreating by viewModel.isCreating.collectAsState()
+    val errorMessage by viewModel.errorMessage.collectAsStateWithLifecycle()
+    val isCreating by viewModel.isCreating.collectAsStateWithLifecycle()
 
     val dateFormatter = remember {
         SimpleDateFormat("EEE, dd MMM yyyy", Locale.getDefault())

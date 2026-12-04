@@ -2,15 +2,22 @@ package edu.uph.learn.taskreminder.ui.dashboard
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
 import edu.uph.learn.taskreminder.data.assignment.AssignmentService
+import edu.uph.learn.taskreminder.data.assignment.ReminderPreferences
+import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-class AssignmentViewModel(
-    private val service: AssignmentService
+@HiltViewModel
+class AssignmentViewModel @Inject constructor(
+    private val service: AssignmentService,
+    preferences: ReminderPreferences
 ) : ViewModel() {
+
+    val reminderDefaults = preferences.read()
 
     private val _isCreating = MutableStateFlow(false)
     val isCreating = _isCreating.asStateFlow()

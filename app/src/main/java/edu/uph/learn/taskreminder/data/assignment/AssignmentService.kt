@@ -1,5 +1,6 @@
 package edu.uph.learn.taskreminder.data.assignment
 
+import javax.inject.Inject
 import com.google.firebase.auth.FirebaseAuth
 import edu.uph.learn.taskreminder.domain.assignment.AssignmentField
 import edu.uph.learn.taskreminder.domain.assignment.AssignmentValidator
@@ -7,7 +8,7 @@ import edu.uph.learn.taskreminder.domain.assignment.ReminderPolicy
 import java.util.UUID
 import kotlinx.coroutines.flow.Flow
 
-class AssignmentService(
+class AssignmentService @Inject constructor(
     private val repository: AssignmentRepository,
     private val auth: FirebaseAuth = FirebaseAuth.getInstance()
 ) {

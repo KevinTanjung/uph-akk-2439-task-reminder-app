@@ -1,5 +1,7 @@
 package edu.uph.learn.taskreminder.ui.auth
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -11,7 +13,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -20,9 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.viewmodel.compose.viewModel
 import edu.uph.learn.taskreminder.domain.auth.AuthField
-import edu.uph.learn.taskreminder.domain.auth.AuthFormValidator
 import edu.uph.learn.taskreminder.ui.component.InternalHeader
 import edu.uph.learn.taskreminder.ui.component.PasswordField
 import edu.uph.learn.taskreminder.ui.component.PrimaryButton
@@ -34,15 +33,16 @@ import edu.uph.learn.taskreminder.ui.theme.interFamily
 fun EditPasswordScreen(
     onBackToProfile: () -> Unit,
     onPasswordUpdated: () -> Unit,
-    viewModel: EditPasswordViewModel = viewModel()
+    viewModel: EditPasswordViewModel = hiltViewModel()
 ) {
     var oldPassword by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var passwordConfirmation by remember { mutableStateOf("") }
 
-    var fieldErrors by remember { mutableStateOf(mapOf<AuthField, String>()) }
-    val errorMessage by viewModel.errorMessage.collectAsState()
-    val isEditingPassword by viewModel.isEditingPassword.collectAsState()
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val fieldErrors = state.fieldErrors
+    val errorMessage = state.errorMessage
+    val isEditingPassword = state.busy
 
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
@@ -72,8 +72,7 @@ fun EditPasswordScreen(
             value = oldPassword,
             onValueChange = {
                 oldPassword = it
-                viewModel.clearError()
-                fieldErrors = fieldErrors - AuthField.PASSWORD_OLD
+                viewModel.clearError(AuthField.PASSWORD_OLD)
             },
             placeholder = "Enter current password",
             errorMessage = fieldErrors[AuthField.PASSWORD_OLD]
@@ -86,8 +85,7 @@ fun EditPasswordScreen(
             value = password,
             onValueChange = {
                 password = it
-                viewModel.clearError()
-                fieldErrors = fieldErrors - AuthField.PASSWORD
+                viewModel.clearError(AuthField.PASSWORD)
             },
             placeholder = "Enter new password",
             errorMessage = fieldErrors[AuthField.PASSWORD]
@@ -100,8 +98,7 @@ fun EditPasswordScreen(
             value = passwordConfirmation,
             onValueChange = {
                 passwordConfirmation = it
-                viewModel.clearError()
-                fieldErrors = fieldErrors - AuthField.PASSWORD_CONFIRMATION
+                viewModel.clearError(AuthField.PASSWORD_CONFIRMATION)
             },
             placeholder = "Re-enter new password",
             hint = "Your new passwords must match.",
@@ -125,17 +122,7 @@ fun EditPasswordScreen(
             enabled = !isEditingPassword,
             label = if (isEditingPassword) "Saving Password..." else "Save Password",
             onClick = {
-                if (isEditingPassword) {
-                    return@PrimaryButton
-                }
-
-                fieldErrors = AuthFormValidator.validateEditPassword(oldPassword, password, passwordConfirmation)
-                viewModel.clearError()
-                if (fieldErrors.isNotEmpty()) {
-                    return@PrimaryButton
-                }
-
-                viewModel.editPassword(oldPassword, password)
+                viewModel.editPassword(oldPassword, password, passwordConfirmation)
             }
         )
     }
